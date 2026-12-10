@@ -2408,7 +2408,7 @@ def _rm(p):
 PRINTER_PRESETS = [  # maten uit meerdere bronnen; controleer altijd de maat van je eigen printer
     ('Bambu Lab A1 mini', 180, 180, 180), ('Bambu Lab A1', 256, 256, 256), ('Bambu Lab P1P', 256, 256, 256),
     ('Bambu Lab P1S', 256, 256, 256), ('Bambu Lab X1 Carbon', 256, 256, 256), ('Bambu Lab P2S', 256, 256, 256),
-    ('Bambu Lab H2S', 340, 320, 340)]
+    ('Bambu Lab H2S', 340, 320, 340), ('Bambu Lab P3C', 256, 256, 260), ('Bambu Lab H3C', 330, 320, 325)]
 
 
 def _printer_fields(j):

@@ -377,7 +377,7 @@ nozzle, filament type and, for Bambu Studio, print time and filament use. Visibl
 
 ## Printers and "does this fit my printer?"
 Under Settings → Printers you enter your printers with the bed size (X, Y, Z in mm); there are presets for Bambu Lab
-(A1 mini, A1, P1P, P1S, X1 Carbon, P2S, H2S; always check the sizes against your own printer, the H2D is missing because sources differ).
+(A1 mini, A1, P1P, P1S, X1 Carbon, P2S, H2S, P3C, H3C; always check the sizes against your own printer, the H2D is missing because sources differ).
 Every model then shows "Fits on: ✓ P1S · ✗ A1 mini" and in the library there is a "Fits on …" filter. A model may be rotated 90°;
 the check uses the dimensions of the whole model, so for a 3MF with several parts, those of the whole layout.
 

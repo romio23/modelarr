@@ -378,7 +378,7 @@ nozzle, filamenttype en bij Bambu Studio ook printtijd en filamentverbruik. Zich
 
 ## Printers en "past dit op mijn printer?"
 Onder Instellingen → Printers voer je je printers in met de bedgrootte (X, Y, Z in mm); er zijn voorinstellingen voor Bambu Lab
-(A1 mini, A1, P1P, P1S, X1 Carbon, P2S, H2S; controleer de maten altijd met je eigen printer, de H2D ontbreekt omdat bronnen verschillen).
+(A1 mini, A1, P1P, P1S, X1 Carbon, P2S, H2S, P3C, H3C; controleer de maten altijd met je eigen printer, de H2D ontbreekt omdat bronnen verschillen).
 Elk model toont dan "Past op: ✓ P1S · ✗ A1 mini" en in de bibliotheek is er een filter "Past op …". Een model mag 90° gedraaid worden;
 de controle gebruikt de afmetingen van het hele model, bij een 3MF met meerdere onderdelen dus van de hele indeling.
 
