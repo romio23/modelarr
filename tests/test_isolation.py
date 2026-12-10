@@ -61,10 +61,16 @@ ok(A.heavy('make_thumb', stl, 'stl', out, 128, True, None)['tris'] == 4, 'na een
 
 A.THUMB_MEM_MB = 64
 A._ISO_LOCAL.iso._stop()
+# Het hulpproces loopt hier bewust tegen de geheugenlimiet en schrijft dan een traceback (bijv. een ImportError van numpy) naar stderr.
+# Die verwachte uitvoer gaat naar /dev/null, anders telt tests/run_all.py hem als fout (dat maakte deze test wisselvallig).
+sys.stderr.flush(); _err = os.dup(2); _null = os.open(os.devnull, os.O_WRONLY); os.dup2(_null, 2)
 try:
-    A.heavy('make_thumb', stl, 'stl', out, 128, True, None); ok(False, 'geheugenlimiet verwacht')
+    A.heavy('make_thumb', stl, 'stl', out, 128, True, None); _mem_ok = False
 except RuntimeError as e:
-    ok(True, 'geheugenlimiet stopt alleen het hulpproces')
+    _mem_ok = True
+finally:
+    A._ISO_LOCAL.iso._stop(); sys.stderr.flush(); os.dup2(_err, 2); os.close(_err); os.close(_null)
+ok(_mem_ok, 'geheugenlimiet stopt alleen het hulpproces')
 A.THUMB_MEM_MB = 4096
 
 A.ISOLATE = False
