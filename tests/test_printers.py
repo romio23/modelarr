@@ -6,7 +6,9 @@ import app as A
 A.init(); c = A.app.test_client(); bad = []
 def check(n, ok, extra=''): print('OK  ' if ok else 'FOUT', n, extra); (None if ok else bad.append(n))
 p = c.get('/api/printers/presets').get_json()
-check('voorinstellingen: eensluidende maten, geen H2D', len(p) == 7 and {x['name']: (x['bed_x'], x['bed_y'], x['bed_z']) for x in p}['Bambu Lab A1 mini'] == (180, 180, 180) and not any('H2D' in x['name'] for x in p), [x['name'] for x in p])
+pm = {x['name']: (x['bed_x'], x['bed_y'], x['bed_z']) for x in p}
+check('voorinstellingen: eensluidende maten, geen H2D', len(p) == 9 and pm['Bambu Lab A1 mini'] == (180, 180, 180) and not any('H2D' in x['name'] for x in p), [x['name'] for x in p])
+check('  P3C en H3C met hun bouwvolume', pm.get('Bambu Lab P3C') == (256, 256, 260) and pm.get('Bambu Lab H3C') == (330, 320, 325), pm)
 s = c.post('/api/printers', json={'name': 'P1S', 'bed_x': 256, 'bed_y': 256, 'bed_z': 256}); check('printer toevoegen', s.status_code == 200, s.get_json())
 check('dubbele naam (hoofdletterongevoelig): 409', c.post('/api/printers', json={'name': 'p1s', 'bed_x': 1, 'bed_y': 1, 'bed_z': 1}).status_code == 409)
 check('ontbrekende maat: 400', c.post('/api/printers', json={'name': 'X', 'bed_x': 100}).status_code == 400)
