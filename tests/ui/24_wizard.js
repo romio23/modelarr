@@ -1,0 +1,26 @@
+const t=(n,ok)=>console.log(ok?'OK  ':'FOUT',n), SC=false;
+let W={roots:[],schools:[],printers:[]}, calls=[];
+const mk=v=>({value:v||'',checked:false,textContent:'',dataset:{},style:{},replaceChildren(){},files:[]});
+for(const k of ['#wu','#we','#wp','#wp2','#wr','#ww','#ws','#wsl','#wpp','#werr']) els[k]=mk();
+apiImpl=async(u,m,b)=>{calls.push([u,m,b]);
+  if(u==='/api/users'&&m==='POST')return{id:1}; if(u==='/api/me')return{auth:true,user:'baas',role:'admin',setup:'steps'};
+  if(u==='/api/roots')return m==='POST'?(W.roots.push({id:1,path:b.path,ok:true}),{id:1}):W.roots;
+  if(u==='/api/schools')return m==='POST'?(W.schools.push({id:1,name:b.name,slug:'n'}),{ok:true}):{schools:W.schools};
+  if(u==='/api/printers')return m==='POST'?(W.printers.push({id:1,...b}),{id:1}):W.printers;
+  if(u==='/api/printers/presets')return[{brand:'Creality',name:'Creality K1',bed_x:220,bed_y:220,bed_z:250},{brand:'Prusa',name:'Prusa MK4',bed_x:250,bed_y:210,bed_z:220}];
+  if(u==='/api/settings')return{slicer:'bambustudio'}; return{ok:true};};
+const btn=(id,ds={})=>els['#view'].onclick({target:{id,dataset:ds}}), H=()=>els['#view'].innerHTML;
+ME={auth:false,role:null,setup:'account'}; await setupWizard();
+t('wizard begint met het aanmaken van een beheerder',H().includes('id="wadmin"')&&H().includes('type="password"')&&!H().includes('id="wr"'));
+els['#wu'].value='baas';els['#wp'].value='wachtwoord1';els['#wp2'].value='anders';await btn('wadmin');
+t('  twee verschillende wachtwoorden: niets verstuurd',!calls.length&&els['#werr'].textContent.includes('niet hetzelfde'));
+els['#wp2'].value='wachtwoord1';await btn('wadmin');t('  daarna de map met modellen',calls.some(c=>c[0]==='/api/users'&&c[2].username==='baas')&&H().includes('id="wr"'));
+await btn('wnext');t('  zonder map niet verder, wel overslaan',els['#werr'].textContent.includes('Kies eerst een map')&&H().includes('data-skip'));
+els['#wr'].value='/models';els['#ww'].checked=true;await btn('wradd');t('  map toegevoegd, met toestemming om te schrijven',W.roots.length===1&&calls.some(c=>c[0]==='/api/roots/1'&&c[2].allow_write===true));
+els['#wr'].value='';await btn('wnext');
+if(SC){t('  school is verplicht en niet over te slaan',H().includes('id="wsadd"')&&!H().includes('data-skip'));await btn('wnext');t('  zonder school niet verder',els['#werr'].textContent.includes('minstens één school'));
+els['#ws'].value='Noord';await btn('wsadd');els['#ws'].value='';t('  school toegevoegd',W.schools.length===1&&H().includes('Noord'));await btn('wnext');}
+t('  printers per merk en slicers met Creality Print',H().includes('<optgroup label="Creality">')&&H().includes('<optgroup label="Prusa">')&&H().includes('value="crealityprint"'));
+els['#wsl'].value='crealityprint';els['#wpp'].value='0';await btn('wpadd');t('  printer toegevoegd en de slicerkeuze bewaard',W.printers[0].bed_x===220&&calls.some(c=>c[0]==='/api/settings'&&c[2]&&c[2].slicer==='crealityprint'));
+await btn('wnext');t('  klaar',H().includes('id="wdone"'));await btn('wdone');t('  afronden meldt het aan de server',calls.some(c=>c[0]==='/api/setup/finish'));
+ME={auth:true,role:'admin',setup:'steps'};W.printers=[];await setupWizard();t('  onderbroken wizard gaat verder bij de eerste open stap',H().includes('id="wpp"'));

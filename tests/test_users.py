@@ -1,4 +1,5 @@
 """Test: meerdere gebruikers (beheerder/gast), inloggen, rechten, downloaden en beveiliging. Gebruik: python tests/test_users.py"""
+import os; os.environ.setdefault('ALLOW_NO_LOGIN', '1')  # deze tests werken deels zonder accounts
 import base64, os, shutil, sys, tempfile, time
 import trimesh
 from werkzeug.security import generate_password_hash

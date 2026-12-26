@@ -1,6 +1,7 @@
 """Test: instelbare back-upmap. Back-ups komen altijd in die map (ook thumbnails), een ongeldige of verdwenen map geeft een
 duidelijke fout zonder terugval naar een andere map, BACKUP_DIR geldt als standaard en de app-instelling gaat voor.
 Gebruik: python tests/test_backup_dir.py"""
+import os; os.environ.setdefault('ALLOW_NO_LOGIN', '1')  # deze tests werken deels zonder accounts
 import glob, json, os, shutil, socket, sqlite3, subprocess, sys, tempfile, time, urllib.error, urllib.request
 import trimesh
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); ROOT = os.path.join(tempfile.gettempdir(), 'modelarr-bkdir')

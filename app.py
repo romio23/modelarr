@@ -9,7 +9,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 import render
 from PIL import Image
 
-VERSION = '1.7.1'
+VERSION = '1.9.0'
 BASE = os.path.dirname(os.path.abspath(__file__))
 CONFIG = os.path.abspath(os.environ.get('CONFIG_DIR', os.path.join(BASE, 'config')))
 BACKUP_ENV = os.environ.get('BACKUP_DIR', '').strip()  # standaard back-upmap (de instelling in de app gaat voor)
@@ -52,7 +52,7 @@ DEFAULT_EXTS = ('stl,3mf,obj,ply,glb,gltf,'  # met 3D-preview
                 'fcstd,gcode,gco,'  # preview uit een ingebedde afbeelding
                 'step,stp,iges,igs,f3d,scad,blend,fbx,dae,3ds,off,amf,x3d,dxf,dwg,skp,sldprt,sldasm,ipt,iam,catpart,bgcode')  # alleen indexeren
 DEFAULTS = dict(scan_interval='5', min_age='10', extensions=DEFAULT_EXTS, thumb_size='384',
-                auth_user='', auth_hash='', api_key='', big_mb='50', recent_days='7', thumb_source='embedded', thumb_delay='0', thumb_paused='0', backup_keep='7', backup_thumbs='0', backup_dir='', bambuddy_url='', bambuddy_key='', folder_rules_migrated='0', zip_support='1', spoolman_url='', slicer='bambustudio', link_secret='', session_secret='')
+                auth_user='', auth_hash='', api_key='', big_mb='50', recent_days='7', thumb_source='embedded', thumb_delay='0', thumb_paused='0', backup_keep='7', backup_thumbs='0', backup_dir='', bambuddy_url='', bambuddy_key='', folder_rules_migrated='0', zip_support='1', spoolman_url='', setup_done='', slicer='bambustudio', link_secret='', session_secret='')
 CFG, OKAUTH = dict(DEFAULTS), set()
 AUTH_ON, FAILS = [False], {}  # AUTH_ON: zijn er accounts (dan is inloggen verplicht)? FAILS: mislukte inlogpogingen per adres
 DUMMY_HASH = generate_password_hash('dummy-voor-gelijke-rekentijd')
@@ -80,6 +80,7 @@ def db():
 
 def init():
     with db() as c:
+        fresh = not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='settings'").fetchone()  # eerste start: nog geen database
         c.execute('PRAGMA journal_mode=WAL')
         c.executescript('''
         CREATE TABLE IF NOT EXISTS roots(id INTEGER PRIMARY KEY, path TEXT UNIQUE, watch INTEGER DEFAULT 1);
@@ -135,6 +136,8 @@ def init():
         put('session_secret', secrets.token_hex(32))
     app.secret_key = CFG['session_secret']
     refresh_auth()
+    if not CFG['setup_done']:  # eenmalig bepalen of de wizard nodig is
+        put('setup_done', '0' if fresh else '1')  # een bestaande installatie blijft werken zoals hij was
 
 
 def put(k, v):
@@ -228,7 +231,8 @@ def member_hash(container, member):
 
 
 SLICERS = {'bambustudio': ('Bambu Studio', 'bambustudio://open?file='), 'orcaslicer': ('OrcaSlicer', 'orcaslicer://open?file='),
-           'prusaslicer': ('PrusaSlicer', 'prusaslicer://open?file=')}
+           'prusaslicer': ('PrusaSlicer', 'prusaslicer://open?file='), 'crealityprint': ('Creality Print', 'crealityprintlink://open?file='),
+           'cura': ('UltiMaker Cura', 'cura://open?file=')}
 LINK_TTL = 600
 OPEN_OK = os.name == 'nt' or sys.platform == 'darwin' or bool(shutil.which('xdg-open'))
 
@@ -1056,6 +1060,15 @@ def refresh_auth():
     OKAUTH.clear()
 
 
+NO_LOGIN = os.environ.get('ALLOW_NO_LOGIN') == '1'  # zonder accounts werken mag alleen als dat bewust zo is ingesteld (en in de tests)
+_FIRST = threading.Lock()
+
+
+def need_admin():
+    """Moet er eerst een beheerder worden aangemaakt? Geldt voor een nieuwe installatie; wie later bewust alle accounts verwijdert, houdt een open app."""
+    return not AUTH_ON[0] and not NO_LOGIN and CFG['setup_done'] != '1'
+
+
 def migrate_legacy_auth():
     """De oude enkele inlog (instellingen auth_user/auth_hash) omzetten naar een beheerdersaccount."""
     name = CFG['auth_user']
@@ -1139,6 +1152,14 @@ def guard():
     g.user = g.via = None
     if p in OPEN_PATHS or p.startswith('/dl/') or p.startswith('/static/'):  # /dl/: de ondertekende link is zelf de toegang
         return
+    if need_admin():  # nieuwe installatie: alleen het aanmaken van de eerste beheerder werkt
+        if p == '/api/users' and request.method == 'POST':
+            return None if request.headers.get('X-Requested-With') == 'modelbib' else (jsonify(error='Ongeldig verzoek'), 403)
+        user, via = current_user()
+        if via != 'key':
+            return jsonify(error='Maak eerst een beheerder aan', setup=True), 401
+        g.user, g.via = user, via
+        return
     if not AUTH_ON[0]:  # nog geen accounts: iedereen is beheerder (de app waarschuwt hiervoor)
         g.user, g.via = dict(id=0, username='', role='admin', can_download=1, can_upload=1), 'open'
         return
@@ -1153,11 +1174,13 @@ def guard():
 
 
 def me_payload(u):
+    if need_admin():
+        return dict(auth=False, user=None, role=None, can_download=False, can_upload=False, setup='account')
     if not AUTH_ON[0]:
         return dict(auth=False, user=None, role='admin', can_download=True, can_upload=True)
     if not u:
         return dict(auth=True, user=None, role=None, can_download=False, can_upload=False)
-    return dict(auth=True, user=u['username'], role=u['role'], can_download=bool(u['can_download']), can_upload=u['role'] == 'admin' or bool(u.get('can_upload')))
+    return dict(auth=True, user=u['username'], role=u['role'], setup='steps' if u['role'] == 'admin' and CFG['setup_done'] != '1' and not NO_LOGIN else '', can_download=bool(u['can_download']), can_upload=u['role'] == 'admin' or bool(u.get('can_upload')))
 
 
 @app.get('/api/me')
@@ -1207,6 +1230,15 @@ def users_get():
 
 @app.post('/api/users')
 def users_add():
+    if AUTH_ON[0]:
+        return _users_add()
+    with _FIRST:  # twee mensen tegelijk op een nieuwe installatie: maar één kan de eerste beheerder worden
+        if AUTH_ON[0]:
+            return jsonify(error='Er is net al een beheerder aangemaakt; log in', login=True), 401
+        return _users_add()
+
+
+def _users_add():
     j = request.json or {}
     name, pw = str(j.get('username') or '').strip(), str(j.get('password') or '')
     if not USERNAME_RE.match(name):
@@ -1285,6 +1317,13 @@ def users_del(uid):
             return jsonify(error='Je kunt de laatste beheerder niet verwijderen. Gebruik "Alle accounts verwijderen" om het inloggen uit te zetten.'), 400
         c.execute('DELETE FROM users WHERE id=?', (uid,))
     refresh_auth()
+    return jsonify(ok=True)
+
+
+@app.post('/api/setup/finish')
+def setup_finish():
+    """De wizard afronden."""
+    put('setup_done', '1')
     return jsonify(ok=True)
 
 
@@ -2089,6 +2128,8 @@ def roots_add():
     if os.name == 'nt' and unc_server_only(raw):
         return jsonify(error='Geef een volledig netwerkpad op: server én share, bijvoorbeeld \\\\nas\\modellen'), 400
     p = os.path.normpath(raw)
+    if os.name != 'nt' and p.startswith('//'):  # normpath laat een dubbele schuine streep vooraan staan; dat zou als een andere map gelden
+        p = '/' + p.lstrip('/')
     if not os.path.isdir(p):
         return jsonify(error='Map niet gevonden. Controleer het pad en of dit Windows-account toegang heeft (bij een netwerkpad: server én share, bijvoorbeeld \\\\nas\\modellen).'
                        if os.name == 'nt' else 'Map bestaat niet (is hij gemount in de container/LXC?)'), 400
@@ -2405,10 +2446,16 @@ def _rm(p):
         pass
 
 
-PRINTER_PRESETS = [  # maten uit meerdere bronnen; controleer altijd de maat van je eigen printer
-    ('Bambu Lab A1 mini', 180, 180, 180), ('Bambu Lab A1', 256, 256, 256), ('Bambu Lab P1P', 256, 256, 256),
-    ('Bambu Lab P1S', 256, 256, 256), ('Bambu Lab X1 Carbon', 256, 256, 256), ('Bambu Lab P2S', 256, 256, 256),
-    ('Bambu Lab H2S', 340, 320, 340), ('Bambu Lab P3C', 256, 256, 260), ('Bambu Lab H3C', 330, 320, 325)]
+PRINTER_PRESETS = [  # (merk, model, X, Y, Z). Bron: de printerprofielen van OrcaSlicer en, voor UltiMaker, van Cura; controleer altijd de maat van je eigen printer.
+    # Printers met twee nozzles (H2D, H2C, X2D) ontbreken: hun bruikbare maat hangt af van hoeveel nozzles je gebruikt
+    *(('Bambu Lab', *x) for x in (('A1 mini', 180, 180, 180), ('A1', 256, 256, 256), ('A2L', 330, 320, 325), ('P1P', 256, 256, 256), ('P1S', 256, 256, 256), ('P2S', 256, 256, 256), ('P3C', 256, 256, 260),
+                                  ('X1 Carbon', 256, 256, 256), ('X1E', 256, 256, 250), ('H2S', 340, 320, 340), ('H3C', 330, 320, 325))),
+    *(('Creality', *x) for x in (('K1', 220, 220, 250), ('K1C', 220, 220, 250), ('K1 SE', 220, 220, 250), ('K1 Max', 300, 300, 300), ('K2', 260, 260, 260), ('K2 SE', 220, 215, 245), ('K2 Pro', 300, 300, 300),
+                                 ('K2 Plus', 350, 350, 350), ('Hi', 260, 260, 300), ('Ender-3', 220, 220, 250), ('Ender-3 Pro', 220, 220, 250), ('Ender-3 V2', 220, 220, 250), ('Ender-3 S1', 220, 220, 270),
+                                 ('Ender-3 S1 Pro', 220, 220, 270), ('Ender-3 V3', 220, 220, 250), ('Ender-3 V3 SE', 220, 220, 250), ('Ender-3 V3 KE', 220, 220, 245), ('Ender-3 V3 Plus', 300, 300, 330),
+                                 ('Ender-5', 220, 220, 300), ('Ender-5 Plus', 350, 350, 400), ('CR-10', 300, 300, 400))),
+    *(('Prusa', *x) for x in (('MINI+', 180, 180, 180), ('MK3S+', 250, 210, 210), ('MK3.5', 250, 210, 210), ('MK4', 250, 210, 220), ('MK4S', 250, 210, 220), ('XL', 360, 360, 360), ('CORE One', 250, 220, 270), ('CORE One L', 300, 300, 330))),
+    *(('UltiMaker', *x) for x in (('S3', 230, 190, 200), ('S5', 330, 240, 300), ('S6', 330, 240, 300), ('S7', 330, 240, 300), ('S8', 330, 240, 300), ('Factor 4', 330, 240, 300)))]
 
 
 def _printer_fields(j):
@@ -2432,7 +2479,7 @@ def printers_get():
 
 @app.get('/api/printers/presets')
 def printers_presets():
-    return jsonify([dict(name=n, bed_x=x, bed_y=y, bed_z=z) for n, x, y, z in PRINTER_PRESETS])
+    return jsonify([dict(brand=b, name=f'{b} {n}', bed_x=x, bed_y=y, bed_z=z) for b, n, x, y, z in PRINTER_PRESETS])
 
 
 @app.post('/api/printers')

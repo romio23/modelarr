@@ -279,6 +279,7 @@ Staat de NAS nog uit (of is het netwerk nog niet klaar) als de container opstart
 | `CONFIG_DIR` | `/config` (Docker) | Database, thumbnails en instellingen |
 | `PORT` / `HOST` | `8765` / `0.0.0.0` | Poort en bind-adres |
 | `AUTH_USER` / `AUTH_PASS` | – | Maakt bij de eerste start een beheerdersaccount aan (als er nog geen accounts zijn) |
+| `ALLOW_NO_LOGIN` | – | `1` = zonder accounts werken en geen wizard bij de eerste start. Iedereen op het netwerk is dan beheerder |
 | `MAX_FILE_MB` | `400` | Grotere bestanden krijgen geen thumbnail |
 | `YIELD_TO_USERS` | `1` | `0` = de achtergrondtaak wacht nooit even als je de app gebruikt |
 | `BACKUP_DIR` | `<config>/backups` | Map voor de dagelijkse back-ups (zie "Back-ups"); de instelling in de app gaat voor |
@@ -378,7 +379,7 @@ nozzle, filamenttype en bij Bambu Studio ook printtijd en filamentverbruik. Zich
 
 ## Printers en "past dit op mijn printer?"
 Onder Instellingen → Printers voer je je printers in met de bedgrootte (X, Y, Z in mm); er zijn voorinstellingen voor Bambu Lab
-(A1 mini, A1, P1P, P1S, X1 Carbon, P2S, H2S, P3C, H3C; controleer de maten altijd met je eigen printer, de H2D ontbreekt omdat bronnen verschillen).
+voor Bambu Lab, Creality, Prusa en UltiMaker (bedmaten uit de profielen van OrcaSlicer en Cura; controleer ze altijd met je eigen printer). Printers met twee nozzles, zoals de H2D, ontbreken: hun bruikbare maat hangt af van hoeveel nozzles je gebruikt.
 Elk model toont dan "Past op: ✓ P1S · ✗ A1 mini" en in de bibliotheek is er een filter "Past op …". Een model mag 90° gedraaid worden;
 de controle gebruikt de afmetingen van het hele model, bij een 3MF met meerdere onderdelen dus van de hele indeling.
 
@@ -400,7 +401,7 @@ het filter "Eerder mislukt". Heb je Spoolman, vul dan het adres in onder Instell
 dan wordt er niets gelogd. Een logregel verwijderen draait het verbruik in Spoolman niet terug.
 
 ## Openen in je slicer
-- **Openen in Bambu Studio** (of OrcaSlicer / PrusaSlicer, te kiezen onder Algemeen): de app maakt een tijdelijke, ondertekende downloadlink (10 minuten, zonder
+- **Openen in Bambu Studio** (of OrcaSlicer, PrusaSlicer, Creality Print of UltiMaker Cura, te kiezen onder Algemeen): de app maakt een tijdelijke, ondertekende downloadlink (10 minuten, zonder
   wachtwoord in de link) en geeft die door aan de slicer, die het bestand zelf ophaalt. Het adres van de app moet dus vanaf je computer bereikbaar zijn.
   Of Bambu Studio zo'n adres op je lokale netwerk accepteert, is niet te testen zonder de slicer; werkt het niet, gebruik dan Download of de volgende optie.
 - **Openen met standaardprogramma**: verschijnt alleen als je browser op dezelfde computer draait als de app (bijv. de Windows-versie); het bestand gaat dan
@@ -436,6 +437,7 @@ Zonder accounts kan iedereen met toegang tot het adres alles (de app waarschuwt 
 - **Op internet delen:** doe dat alleen via HTTPS (bijvoorbeeld de reverse proxy van je NAS), want zonder HTTPS reizen wachtwoorden onversleuteld.
   Achter een reverse proxy zien alle gebruikers hetzelfde adres, dus de blokkade na foute pogingen geldt dan voor iedereen samen.
 - **Beveiligingsheaders:** elke pagina krijgt een Content-Security-Policy (scripts alleen van de app zelf, niet in een frame, geen plug-ins), `X-Content-Type-Options`, `Referrer-Policy` en een `Permissions-Policy`. Modelbestanden en thumbnails krijgen een sandbox-beleid, zodat ze nooit scripts kunnen draaien. Verzoeken die iets wijzigen worden geweigerd (403) als de browser meldt dat ze van een andere website komen (`Sec-Fetch-Site`), naast de controle op `X-Requested-With`. Achter een https-reverse proxy (`X-Forwarded-Proto: https`) krijgt de sessiecookie ook het `Secure`-kenmerk en wordt HSTS meegestuurd; over gewoon http op je eigen netwerk verandert er niets. Het beleid staat in `security.py`.
+- **Eerste start:** een nieuwe installatie begint met een wizard. Je maakt eerst een beheerder aan; tot die tijd is de rest van de app dicht. Daarna kies je de map met modellen, en kies je je slicer en printers. Een bestaande installatie zonder accounts blijft werken zoals hij was.
 - **Bestaande inlog:** een eerder ingestelde enkele inlog wordt bij de update automatisch een beheerdersaccount. `AUTH_USER`/`AUTH_PASS` maken bij de eerste start
   een beheerder aan als er nog geen accounts zijn. De API-sleutel (header `X-Api-Key`) geeft beheerdersrechten voor koppelingen; ondertekende downloadlinks blijven 10 minuten werken zonder inloggen.
 

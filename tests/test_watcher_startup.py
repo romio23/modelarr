@@ -1,5 +1,6 @@
 """Test: de bestandswachter houdt het opstarten niet op (hij start op de achtergrond) en wordt op een netwerkshare overgeslagen.
 Gebruik: python tests/test_watcher_startup.py"""
+import os; os.environ.setdefault('ALLOW_NO_LOGIN', '1')  # deze tests werken deels zonder accounts
 import os, shutil, sys, tempfile, threading, time
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); ROOT = os.path.join(tempfile.gettempdir(), 'modelarr-watcher')
 shutil.rmtree(ROOT, ignore_errors=True); os.makedirs(f'{ROOT}/models')

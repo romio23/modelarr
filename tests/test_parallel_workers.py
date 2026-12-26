@@ -1,4 +1,5 @@
 """Test: meerdere thumbnail-workers pakken nooit hetzelfde model, en grote modellen worden uitgedund. Gebruik: python tests/test_parallel_workers.py"""
+import os; os.environ.setdefault('ALLOW_NO_LOGIN', '1')  # deze tests werken deels zonder accounts
 import os, shutil, sys, tempfile, threading, time
 import trimesh
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); ROOT = os.path.join(tempfile.gettempdir(), 'modelbib-par')

@@ -1,5 +1,6 @@
 """Test: tijdelijke slicer-links (/dl/...) en 'openen met standaardprogramma'. De slicer zelf wordt niet gestart.
 Gebruik: python tests/test_links.py"""
+import os; os.environ.setdefault('ALLOW_NO_LOGIN', '1')  # deze tests werken deels zonder accounts
 import io, os, shutil, sys, tempfile, time, zipfile
 import trimesh
 from werkzeug.security import generate_password_hash

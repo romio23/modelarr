@@ -1,5 +1,6 @@
 """Bambuddy-koppeling tegen een nagebootste Bambuddy: model versturen (bibliotheek/wachtrij, multipart, API-sleutel), printgeschiedenis
 overnemen (koppelen op naam, eenmalig, ook na verwijderen), foutmeldingen en dat de sleutel nooit naar de browser gaat."""
+import os; os.environ.setdefault('ALLOW_NO_LOGIN', '1')  # deze tests werken deels zonder accounts
 import json, os, re, sys, tempfile, threading, time, zipfile
 from http.server import BaseHTTPRequestHandler, HTTPServer
 d = tempfile.mkdtemp(); os.environ['CONFIG_DIR'] = os.path.join(d, 'cfg')

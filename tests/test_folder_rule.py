@@ -1,5 +1,6 @@
 """Een map die is ingedeeld ("Categorieën uit mappen") onthoudt dat: nieuwe bestanden in die map krijgen dezelfde categorie.
 Ook voor mappen die al eerder waren ingedeeld (eenmalige migratie). Gebruik: python tests/test_folder_rule.py"""
+import os; os.environ.setdefault('ALLOW_NO_LOGIN', '1')  # deze tests werken deels zonder accounts
 import os, shutil, sys, tempfile, time
 import trimesh
 ROOT = os.path.join(tempfile.gettempdir(), 'modelarr-folderrule'); shutil.rmtree(ROOT, ignore_errors=True)

@@ -1,4 +1,5 @@
 """Draait alle tests (Python en node) en toont een overzicht. Gebruik: python tests/run_all.py [reguliere expressie voor de naam]"""
+import os; os.environ.setdefault('ALLOW_NO_LOGIN', '1')  # deze tests werken deels zonder accounts
 import glob, os, re, subprocess, sys, tempfile, time
 here = os.path.dirname(os.path.abspath(__file__)); only = sys.argv[1] if len(sys.argv) > 1 else ''
 jobs = [(os.path.basename(f), [sys.executable, f]) for f in sorted(glob.glob(os.path.join(here, 'test_*.py')) + [os.path.join(here, 'integration_test.py')])]

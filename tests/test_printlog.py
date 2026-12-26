@@ -1,5 +1,6 @@
 """Test: printlogboek en Spoolman-koppeling. Standaard tegen een nagebootste Spoolman; met SPOOLMAN_URL=http://host:7912
 (een echte Spoolman met spoel 1) tegen die. Gebruik: python tests/test_printlog.py"""
+import os; os.environ.setdefault('ALLOW_NO_LOGIN', '1')  # deze tests werken deels zonder accounts
 import json, os, shutil, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import trimesh

@@ -278,6 +278,7 @@ If the NAS is still off (or the network is not ready yet) when the container sta
 | `CONFIG_DIR` | `/config` (Docker) | Database, thumbnails and settings |
 | `PORT` / `HOST` | `8765` / `0.0.0.0` | Port and bind address |
 | `AUTH_USER` / `AUTH_PASS` | – | Creates an administrator account at first start (if there are no accounts yet) |
+| `ALLOW_NO_LOGIN` | – | `1` = work without accounts and without the first-start wizard. Everyone on the network is then an administrator |
 | `MAX_FILE_MB` | `400` | Larger files do not get a thumbnail |
 | `YIELD_TO_USERS` | `1` | `0` = the background task never pauses when you use the app |
 | `BACKUP_DIR` | `<config>/backups` | Folder for the daily backups (see "Backups"); the setting in the app takes precedence |
@@ -377,7 +378,7 @@ nozzle, filament type and, for Bambu Studio, print time and filament use. Visibl
 
 ## Printers and "does this fit my printer?"
 Under Settings → Printers you enter your printers with the bed size (X, Y, Z in mm); there are presets for Bambu Lab
-(A1 mini, A1, P1P, P1S, X1 Carbon, P2S, H2S, P3C, H3C; always check the sizes against your own printer, the H2D is missing because sources differ).
+for Bambu Lab, Creality, Prusa and UltiMaker (bed sizes from the OrcaSlicer and Cura profiles; always check them against your own printer). Printers with two nozzles, such as the H2D, are missing: their usable size depends on how many nozzles you use.
 Every model then shows "Fits on: ✓ P1S · ✗ A1 mini" and in the library there is a "Fits on …" filter. A model may be rotated 90°;
 the check uses the dimensions of the whole model, so for a 3MF with several parts, those of the whole layout.
 
@@ -399,7 +400,7 @@ the filter "Previously failed". If you have Spoolman, enter its address under Se
 nothing is logged. Deleting a log line does not reverse the usage in Spoolman.
 
 ## Opening in your slicer
-- **Open in Bambu Studio** (or OrcaSlicer / PrusaSlicer, selectable under General): the app makes a temporary, signed download link (10 minutes, with no
+- **Open in Bambu Studio** (or OrcaSlicer, PrusaSlicer, Creality Print or UltiMaker Cura, selectable under General): the app makes a temporary, signed download link (10 minutes, with no
   password in the link) and passes it to the slicer, which fetches the file itself. The address of the app must therefore be reachable from your computer.
   Whether Bambu Studio accepts such an address on your local network cannot be tested without the slicer; if it does not work, use Download or the next option.
 - **Open with default application**: only appears if your browser runs on the same computer as the app (e.g. the Windows version); the file then
@@ -435,6 +436,7 @@ Without accounts, anyone with access to the address can do everything (the app w
 - **Sharing on the internet:** only do that via HTTPS (for example your NAS's reverse proxy), because without HTTPS passwords travel unencrypted.
   Behind a reverse proxy all users show the same address, so the block after failed attempts then applies to everyone together.
 - **Security headers:** every page is served with a Content-Security-Policy (scripts only from the app itself, no framing, no plug-ins), `X-Content-Type-Options`, `Referrer-Policy` and a `Permissions-Policy`. Model files and thumbnails get a sandbox policy so they can never run scripts. Requests that change something are refused (403) when the browser says they come from another website (`Sec-Fetch-Site`), on top of the `X-Requested-With` check. Behind an HTTPS reverse proxy (`X-Forwarded-Proto: https`) the session cookie also gets the `Secure` flag and HSTS is sent; over plain http on your own network nothing changes. The policy lives in `security.py`.
+- **First start:** a new installation begins with a wizard. You first create an administrator; until then the rest of the app is closed. Then you choose the folder with models, and pick your slicer and printers. An existing installation without accounts keeps working as it was.
 - **Existing login:** a previously configured single login automatically becomes an administrator account on update. `AUTH_USER`/`AUTH_PASS` create an administrator at first start
   if there are no accounts yet. The API key (header `X-Api-Key`) grants administrator rights for integrations; signed download links keep working for 10 minutes without logging in.
 
