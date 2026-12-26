@@ -16,7 +16,7 @@ box.export(f'{M}/plain.stl')
 b64 = base64.b64encode(png((20, 20, 220), (100, 50))).decode(); lines = '\n'.join('; ' + b64[i:i + 60] for i in range(0, len(b64), 60))
 open(f'{M}/print.gcode', 'w').write(f'; generated\n;\n; thumbnail begin 100x50 {len(b64)}\n{lines}\n; thumbnail end\nG28\n')
 with zipfile.ZipFile(f'{M}/part.fcstd', 'w') as z: z.writestr('Document.xml', '<x/>'); z.writestr('thumbnails/Thumbnail.png', png((20, 200, 20)))
-open(f'{M}/cad.step', 'w').write('ISO-10303-21;'); open(f'{M}/leeg.gcode', 'w').write('G28\nG1 X1\n')
+open(f'{M}/cad.iges', 'w').write('IGES'); open(f'{M}/leeg.gcode', 'w').write('G28\nG1 X1\n')
 for f in os.listdir(M): os.utime(f'{M}/{f}', (time.time() - 600,) * 2)
 def start(extra=None):
     env = dict(os.environ, CONFIG_DIR=f'{ROOT}/cfg', MODELS_DIR=M, PORT=str(PORT), YIELD_TO_USERS='0', **(extra or {}))

@@ -406,8 +406,10 @@ nothing is logged. Deleting a log line does not reverse the usage in Spoolman.
   opens with the program Windows/macOS chooses for it.
 
 ## Formats
-Thumbnails and 3D view: STL, 3MF (including slicer files and multiple plates), OBJ, PLY, GLB/GLTF.
-OBJ/GLB/GLTF are read as Y-up, STL/3MF/PLY as Z-up.
+Thumbnails and 3D view: STL, 3MF (including slicer files and multiple plates), OBJ, PLY, GLB/GLTF and STEP (.step/.stp).
+OBJ/GLB/GLTF are read as Y-up, STL/3MF/PLY/STEP as Z-up.
+
+**STEP** is a CAD format with exact surfaces, so Modelarr first turns it into a mesh (with the `cascadio` package, which `requirements.txt` installs on Linux and Windows x86-64 with Python 3.12 or newer; elsewhere STEP stays index-only, as before). The mesh is made in mm, whatever unit the file uses. Large files get a coarser mesh to save time and memory (a 13 MB file with thousands of small features takes about 25 s and 1 GB instead of 90 s and 4 GB); set `STEP_TOLERANCE` (mm, default 0.05) and `STEP_ANGLE` (radians, default 0.15) to change the fine setting. Existing STEP files get a thumbnail after the update, in the normal thumbnail queue. STEP files with assemblies are shown as one combined model.
 
 ## Moving between Windows, Docker and Synology
 The app only knows a folder under the path as it sees it itself: `\\192.168.1.5\3d` on Windows, but `/models` in Docker (to which you yourself link `/volume1/3d` via `/volume1/3d:/models`).

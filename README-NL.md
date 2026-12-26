@@ -407,8 +407,10 @@ dan wordt er niets gelogd. Een logregel verwijderen draait het verbruik in Spool
   open met het programma dat Windows/macOS daarvoor kiest.
 
 ## Formaten
-Thumbnails en 3D-weergave: STL, 3MF (incl. slicer-bestanden en meerdere platen), OBJ, PLY, GLB/GLTF.
-OBJ/GLB/GLTF worden als Y-up gelezen, STL/3MF/PLY als Z-up.
+Thumbnails en 3D-weergave: STL, 3MF (incl. slicer-bestanden en meerdere platen), OBJ, PLY, GLB/GLTF en STEP (.step/.stp).
+OBJ/GLB/GLTF worden als Y-up gelezen, STL/3MF/PLY/STEP als Z-up.
+
+**STEP** is een CAD-formaat met exacte oppervlakken, dus Modelarr maakt er eerst een mesh van (met het pakket `cascadio`, dat `requirements.txt` installeert op Linux en Windows x86-64 met Python 3.12 of nieuwer; elders blijft STEP alleen geïndexeerd, zoals eerst). De mesh is in mm, ongeacht de eenheid in het bestand. Grote bestanden krijgen een grovere mesh om tijd en geheugen te sparen (een bestand van 13 MB met duizenden kleine kenmerken kost zo ongeveer 25 s en 1 GB in plaats van 90 s en 4 GB); met `STEP_TOLERANCE` (mm, standaard 0,05) en `STEP_ANGLE` (radialen, standaard 0,15) stel je de fijne instelling bij. Bestaande STEP-bestanden krijgen na de update een thumbnail, in de gewone thumbnailwachtrij. Een STEP met meerdere onderdelen (assembly) wordt als één samengesteld model getoond.
 
 ## Verhuizen tussen Windows, Docker en Synology
 De app kent een map alleen onder het pad zoals hij het zelf ziet: `\\192.168.1.5\3d` op Windows, maar `/models` in Docker (waar je zelf `/volume1/3d` aan koppelt via `/volume1/3d:/models`).

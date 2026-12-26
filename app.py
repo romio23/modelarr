@@ -9,7 +9,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 import render
 from PIL import Image
 
-VERSION = '1.7.1'
+VERSION = '1.7.2'
 BASE = os.path.dirname(os.path.abspath(__file__))
 CONFIG = os.path.abspath(os.environ.get('CONFIG_DIR', os.path.join(BASE, 'config')))
 BACKUP_ENV = os.environ.get('BACKUP_DIR', '').strip()  # standaard back-upmap (de instelling in de app gaat voor)
@@ -126,6 +126,8 @@ def init():
         c.execute("UPDATE models SET info=NULL WHERE ext='3mf' AND (info LIKE '%&lt;%' OR info LIKE '%&gt;%' OR info LIKE '%&amp;%' OR info LIKE '%&#%' OR info LIKE '%&quot;%')")
         # Een model dat tijdens een crash/OOM werd verwerkt mag niet eindeloos opnieuw de app laten crashen:
         c.execute("UPDATE models SET thumb_status='failed', thumb_error='Verwerking onderbroken (crash of te weinig geheugen?)' WHERE thumb_status='processing'")
+        if render.STEP_OK:  # STEP had eerst geen preview: nu wel, dus die bestanden opnieuw in de wachtrij (mislukte blijven mislukt)
+            c.execute("UPDATE models SET thumb_status='pending', thumb_error=NULL WHERE ext IN ('step','stp') AND thumb_status='unsupported'")
         CFG.update({r['key']: r['value'] for r in c.execute('SELECT * FROM settings')})
         if CFG['extensions'] == OLD_EXTS:  # ongewijzigde oude standaard -> nieuwe, ruimere lijst
             CFG['extensions'] = DEFAULT_EXTS

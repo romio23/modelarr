@@ -1,4 +1,4 @@
-"""Meshes laden (STL/3MF/OBJ/PLY/GLB/GLTF) en thumbnails renderen met numpy + Pillow.
+"""Meshes laden (STL/3MF/OBJ/PLY/GLB/GLTF, en STEP als cascadio is geïnstalleerd) en thumbnails renderen met numpy + Pillow.
 Geen GPU/OpenGL nodig, dus geschikt voor Docker/LXC zonder display."""
 import base64
 import html
@@ -8,12 +8,23 @@ import math
 import os
 import re
 import struct
+import tempfile
 import zipfile
 import xml.etree.ElementTree as ET
 import numpy as np
 from PIL import Image, ImageDraw
 
 SUPPORTED = {'stl', '3mf', 'obj', 'ply', 'glb', 'gltf'}
+STEP_EXTS = {'step', 'stp'}
+try:  # STEP is een CAD-formaat (exacte oppervlakken): cascadio (OpenCASCADE) maakt er een mesh van. Optioneel: zonder dat blijft STEP alleen geïndexeerd
+    import importlib.util
+    STEP_OK = importlib.util.find_spec('cascadio') is not None
+except (ImportError, ValueError):
+    STEP_OK = False
+if STEP_OK:
+    SUPPORTED |= STEP_EXTS
+STEP_ANG = float(os.environ.get('STEP_ANGLE', '0.15') or 0.15)  # radialen: maximale hoek tussen buurdriehoeken op een gebogen vlak
+STEP_TOL = float(os.environ.get('STEP_TOLERANCE', '0.05') or 0.05)  # mm: hoe ver de mesh van het echte oppervlak mag afwijken (kleiner = fijner en langzamer)
 EMBED_ONLY = {'fcstd', 'gcode', 'gco'}  # geen mesh-lader, wel een ingebedde afbeelding
 CAN_THUMB = SUPPORTED | EMBED_ONLY
 
@@ -162,11 +173,42 @@ def _load_ascii_stl_cr(path, trimesh):
     return trimesh.load(io.BytesIO(raw), file_type='stl', force='mesh', process=False)
 
 
+def step_tolerance(size):
+    """(afwijking in mm, hoek in rad) voor een STEP van `size` bytes. Grote bestanden hebben veel kenmerken: een fijne mesh kost dan
+    veel tijd en ~4 GB geheugen (OpenCASCADE stort bij te weinig geheugen hard in), terwijl een thumbnail daar niets aan heeft."""
+    mb = size / 1048576
+    if mb >= 20:
+        return max(STEP_TOL, 0.5), max(STEP_ANG, 0.5)
+    if mb >= 3:
+        return max(STEP_TOL, 0.2), max(STEP_ANG, 0.4)
+    return STEP_TOL, STEP_ANG
+
+
+def load_step(path):
+    """STEP -> (vertices, faces) in mm, Z-up. cascadio schrijft een GLB in meters en laat de assen zoals ze zijn."""
+    import trimesh
+    try:
+        import cascadio
+    except ImportError:
+        raise NoPreview('STEP-ondersteuning is niet geïnstalleerd (pip install cascadio)')
+    with tempfile.TemporaryDirectory(prefix='modelarr-step-') as d:
+        out = os.path.join(d, 'm.glb')
+        tol, ang = step_tolerance(os.path.getsize(path))
+        if cascadio.step_to_glb(path, out, tol_linear=tol, tol_angular=ang, tol_relative=False, use_parallel=False) is None or not os.path.exists(out):
+            raise ValueError('STEP-bestand kon niet worden omgezet')
+        m = trimesh.load(out, force='mesh', process=False)
+    return np.asarray(m.vertices, float) * 1000.0, np.asarray(m.faces, int)
+
+
 def load_mesh(path, ext, plate=None):
     """Geeft (vertices, faces) terug, altijd Z-up."""
     ext = ext.lower().lstrip('.')
     if ext == '3mf':
         V, F = load_3mf(path, plate)
+    elif ext in STEP_EXTS:
+        if not STEP_OK:
+            raise NoPreview('STEP-ondersteuning is niet geïnstalleerd (pip install cascadio)')
+        V, F = load_step(path)
     elif ext in SUPPORTED:
         import trimesh
         try:
