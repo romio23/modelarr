@@ -1,5 +1,6 @@
 """Kleuren in 3MF: gebruikte filamenten uit slice_info, anders de toegewezen filamenten; zoeken (kleuren:3), filter Meerkleurig, eenmalige herlezing.
 Gebruik: python tests/test_colors.py"""
+import os; os.environ.setdefault('ALLOW_NO_LOGIN', '1')  # deze tests werken deels zonder accounts
 import json, os, shutil, sys, tempfile, time, zipfile
 ROOT = os.path.join(tempfile.gettempdir(), 'modelarr-colors'); shutil.rmtree(ROOT, ignore_errors=True)
 os.makedirs(f'{ROOT}/m'); os.environ['CONFIG_DIR'] = f'{ROOT}/cfg'

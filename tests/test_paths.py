@@ -1,5 +1,6 @@
 """Test: padinvoer (aanhalingstekens, UNC), Windows-stationslijst en UNC-vertaling van gekoppelde schijven (met nagebootste Windows-API's).
 Gebruik: python tests/test_paths.py"""
+import os; os.environ.setdefault('ALLOW_NO_LOGIN', '1')  # deze tests werken deels zonder accounts
 import os, shutil, sys, tempfile
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); ROOT = os.path.join(tempfile.gettempdir(), 'modelbib-paths')
 shutil.rmtree(ROOT, ignore_errors=True); os.makedirs(f'{ROOT}/models')

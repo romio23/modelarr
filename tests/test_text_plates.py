@@ -1,4 +1,5 @@
 """Test: leesbare 3MF-beschrijvingen (dubbel gecodeerde HTML) en afmetingen per plaat. Gebruik: python tests/test_text_plates.py"""
+import os; os.environ.setdefault('ALLOW_NO_LOGIN', '1')  # deze tests werken deels zonder accounts
 import io, json, os, shutil, sqlite3, sys, tempfile, zipfile
 import numpy as np, trimesh
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, APP)

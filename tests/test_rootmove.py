@@ -1,4 +1,5 @@
 """Test: root folder een nieuw pad geven (Windows <-> Docker), wijzigingstijd-tolerantie en thumbnail-kenmerk. Gebruik: python tests/test_rootmove.py"""
+import os; os.environ.setdefault('ALLOW_NO_LOGIN', '1')  # deze tests werken deels zonder accounts
 import io, json, os, shutil, sys, tempfile, time, zipfile
 import trimesh
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); ROOT = os.path.join(tempfile.gettempdir(), 'modelbib-move')

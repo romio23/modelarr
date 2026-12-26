@@ -1,4 +1,5 @@
 """Integratietest: start de app tegen testmodellen en controleert scannen, verplaatsen, beveiliging, back-up, crash-herstel. Gebruik: python tests/integration_test.py"""
+import os; os.environ.setdefault('ALLOW_NO_LOGIN', '1')  # deze tests werken deels zonder accounts
 import subprocess, os, sys, time, json, shutil, sqlite3, threading, urllib.request, urllib.error, http.client, base64, trimesh
 from PIL import Image
 import tempfile

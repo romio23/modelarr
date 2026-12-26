@@ -1,4 +1,5 @@
 """Zware modelverwerking draait in een apart, begrensd proces: werkt normaal, herstelt na een crash en houdt de server heel."""
+import os; os.environ.setdefault('ALLOW_NO_LOGIN', '1')  # deze tests werken deels zonder accounts
 import os, sys, tempfile, time
 d = tempfile.mkdtemp()
 os.environ['CONFIG_DIR'] = os.path.join(d, 'cfg')

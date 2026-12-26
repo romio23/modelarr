@@ -1,4 +1,5 @@
 """Test: overlappende root folders breken de scan niet meer af en worden geweigerd/gemeld. Gebruik: python tests/test_roots_overlap.py"""
+import os; os.environ.setdefault('ALLOW_NO_LOGIN', '1')  # deze tests werken deels zonder accounts
 import logging, os, shutil, sys, tempfile, time
 import trimesh
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); ROOT = os.path.join(tempfile.gettempdir(), 'modelbib-overlap')

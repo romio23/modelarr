@@ -1,5 +1,6 @@
 """Test: ingebedde thumbnails, index-only formaten, eigen thumbnail, pauzeren, notities/favoriet/printstatus,
 rechten per root, netwerkshare-detectie en de uitbreiding van de standaard extensielijst. Gebruik: python tests/test_features.py"""
+import os; os.environ.setdefault('ALLOW_NO_LOGIN', '1')  # deze tests werken deels zonder accounts
 import base64, io, json, os, shutil, sqlite3, subprocess, sys, tempfile, time, urllib.error, urllib.request, zipfile
 import trimesh
 from PIL import Image

@@ -1,4 +1,5 @@
 """Test: een duidelijke melding bij een download van een ontbrekend bestand (mount offline of bestand weg). Gebruik: python tests/test_download_check.py"""
+import os; os.environ.setdefault('ALLOW_NO_LOGIN', '1')  # deze tests werken deels zonder accounts
 import os, shutil, sys, tempfile, time
 import trimesh
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); ROOT = os.path.join(tempfile.gettempdir(), 'modelbib-storage')

@@ -103,3 +103,18 @@ tr[data-id]:focus-visible{outline-offset:-2px}
 #view:focus{outline:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+/* passend op elk scherm: alleen een brede tabel mag zelf schuiven, nooit de hele pagina */
+body{overflow:hidden}#view{position:relative}
+.tw{overflow-x:auto;max-width:100%;position:relative}.tw .brk{overflow-wrap:anywhere;min-width:130px}.tw td select{max-width:190px}.tw .act{display:flex;flex-wrap:wrap;gap:4px}
+.stk br{display:none}.form .tw,.form div>input:only-of-type:not([type=checkbox]){width:100%}.tw .stk{display:flex;flex-direction:column;gap:5px;min-width:150px;max-width:300px}.tw .stk>*{width:100%;max-width:none}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}.btns>:last-child:nth-child(odd):not(:first-child){grid-column:1/-1}
+
+/* wizard bij de eerste start */
+.wiz{max-width:640px;margin:4vh auto;background:var(--bar);border:1px solid var(--line);border-radius:14px;padding:26px 30px}.wiz h2{margin:0}.wiz h3{margin-top:18px}
+.wh{display:flex;align-items:center;gap:14px}.wp{list-style:none;display:flex;gap:6px;padding:0;margin:20px 0 0;counter-reset:w}
+.wp li{flex:1;border-top:3px solid var(--bd);padding-top:6px;font-size:12px;color:var(--mut)}.wp li.done{border-color:var(--okc)}.wp li.on{border-color:#3b6df0;color:var(--tx);font-weight:600}
+.wf{display:block;margin:12px 0}.wf>span{display:block;margin-bottom:4px}.wf>input,.wf>select{width:100%}.wf small{display:block;margin-top:4px}.wc{display:block;margin-top:12px}
+.wl{list-style:none;padding:0;margin:12px 0}.wl li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.wn{display:flex;gap:8px;margin-top:22px}.wn span{flex:1}.wiz .err{min-height:20px;margin:10px 0 0}.wiz .row button{flex:0 0 auto}
+@media(max-width:600px){.wiz{margin:0;padding:18px}.wp li{font-size:0}}
