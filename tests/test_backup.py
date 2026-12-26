@@ -1,5 +1,6 @@
 """Test: thumbnails herstellen (ontbrekend / verkeerd model / zonder kenmerk), back-up met thumbnails, bewaartermijn, herstel.
 Gebruik: python tests/test_backup.py"""
+import os; os.environ.setdefault('ALLOW_NO_LOGIN', '1')  # deze tests werken deels zonder accounts
 import base64, glob, io, json, os, shutil, sqlite3, subprocess, sys, tempfile, time, urllib.error, urllib.request, zipfile
 import trimesh
 from PIL import Image

@@ -1,4 +1,5 @@
 """Test: modellen in zips (zonder uitpakken) en meerdere platen in een 3MF. Gebruik: python tests/test_zip_plates.py"""
+import os; os.environ.setdefault('ALLOW_NO_LOGIN', '1')  # deze tests werken deels zonder accounts
 import io, json, os, shutil, subprocess, sys, tempfile, time, urllib.error, urllib.request, zipfile
 import numpy as np, trimesh
 from PIL import Image

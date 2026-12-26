@@ -1,5 +1,6 @@
 """Test: beveiligingsheaders, CSP-hash van het importmap-blok, weigeren van cross-site schrijfverzoeken en de
 statische toegankelijkheidsmodule. Gebruik: python tests/test_security.py"""
+import os; os.environ.setdefault('ALLOW_NO_LOGIN', '1')  # deze tests werken deels zonder accounts
 import base64, hashlib, os, re, shutil, sys, tempfile
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); ROOT = os.path.join(tempfile.gettempdir(), 'modelarr-security')
 shutil.rmtree(ROOT, ignore_errors=True); os.makedirs(ROOT); os.environ['CONFIG_DIR'] = f'{ROOT}/cfg'; sys.path.insert(0, APP)

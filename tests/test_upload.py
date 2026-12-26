@@ -1,5 +1,6 @@
 """Uploaden: alleen beheerders en gasten met toestemming; map en categorie kiezen; veilig (geen paden buiten de root, geen overschrijven).
 Gebruik: python tests/test_upload.py"""
+import os; os.environ.setdefault('ALLOW_NO_LOGIN', '1')  # deze tests werken deels zonder accounts
 import io, os, shutil, sys, tempfile, time
 import trimesh
 ROOT = os.path.join(tempfile.gettempdir(), 'modelarr-upload'); shutil.rmtree(ROOT, ignore_errors=True)

@@ -5,11 +5,11 @@ async function api(u, m = 'GET', b) {
   const gen = routeGen;
   const r = await fetch(u, {method: m, headers: {'Content-Type': 'application/json', 'X-Requested-With': 'modelbib', ...(inAuto ? {'X-Auto': '1'} : {})}, body: b === undefined ? undefined : JSON.stringify(b)});
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) { if (r.status === 401 && j.login) showLogin(); throw new Error(j.error || r.statusText); }
+  if (!r.ok) { if (r.status === 401 && j.login) showLogin(); else if (r.status === 401 && j.setup && !setupUp) location.reload(); throw new Error(j.error || r.statusText); }
   if (gen !== routeGen && m === 'GET' && u !== '/api/rev' && u !== '/api/me') throw Object.assign(new Error('Verouderd antwoord'), {stale: true});
   return j;
 }
-let tt;
+let tt, setupUp = false;
 function toast(msg, kind) {
   const t = $('#toast'); t.textContent = (kind ? '' : '✓ ') + msg; t.className = 'show ' + (kind || '');
   clearTimeout(tt); tt = setTimeout(() => t.className = '', 2600);
@@ -25,7 +25,14 @@ const dimTxt = m => {
 };
 const ICON_EXT = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>';
 const linkify = s => esc(s).replace(/(https?:\/\/[^\s<)]+)/g, u => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
-const tbl = (head, rows) => `<table><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>${rows.join('')}</table>`;
+const tbl = (head, rows, cls = '') => `<div class="tw ${cls}"><table><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>${rows.join('')}</table></div>`;
+const SLICERS = [['bambustudio', 'Bambu Studio'], ['orcaslicer', 'OrcaSlicer'], ['prusaslicer', 'PrusaSlicer'], ['crealityprint', 'Creality Print'], ['cura', 'UltiMaker Cura']];
+// Voorinstellingen voor printers, per merk gegroepeerd
+// Eigen slicer: met een account bewaart de server hem, zonder accounts deze browser
+const ownSlicer = () => { let o = L.d.slicer.own; if (!ME.auth) try { o = localStorage.getItem('slicer'); } catch (x) { /* privévenster */ } return SLICERS.some(x => x[0] === o) ? o : ''; };
+const slicerName = () => { const o = ownSlicer(); return o ? SLICERS.find(x => x[0] === o)[1] : L.d.slicer.std || L.d.slicer.name; };
+const slicerPick = () => { const o = ownSlicer(); return `<div class="f"><small>Mijn slicer</small><select id="vslp" aria-label="Mijn slicer" title="Alleen voor jou; anderen houden hun eigen keuze"><option value="">Standaard (${esc(L.d.slicer.std || L.d.slicer.name)})</option>${SLICERS.map(([v, n]) => `<option value="${v}" ${v === o ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`; };
+const presetOpts = ps => { const g = {}; ps.forEach((x, i) => (g[x.brand || 'Overig'] ||= []).push(`<option value="${i}">${esc(x.name)}${x.note ? ` (${esc(x.note)})` : ''}</option>`)); return '<option value="">Kies een model…</option>' + Object.entries(g).map(([b, o]) => `<optgroup label="${esc(b)}">${o.join('')}</optgroup>`).join(''); };
 let ME = {auth: false, user: null, role: 'admin', can_download: true, can_upload: true}, inAuto = false, onRev = null, stopFn = null, lastRev = null, openId = null, reloadLib = null, vw = null;
 const adm = () => ME.role === 'admin';
 
@@ -412,7 +419,8 @@ function sideHTMLViewer(m) {  // alleen-lezen weergave voor gasten
 <div class="info">${dimTxt(m)}${m.tris ? ' · ' + m.tris.toLocaleString(I18N.LOC) + ' driehoeken' : ''} · ${fsize(m.size)}${m.container ? `<br>In zip: <b>${esc(m.container)}</b>` : ''}<br><span class="dim">${esc(m.path)}</span></div>
 ${src}${fitHTML(m)}${infoHTML(m)}
 <b>Categorieën</b><div class="chips" style="padding:0">${cats}</div>
-<div class="row" style="margin-top:auto">${ME.can_download ? `<a class="btn" href="/api/file/${m.id}" download>⬇ Download</a><button id="vslic" title="De slicer haalt het bestand zelf op via een tijdelijke link">▶ Openen in ${esc(L.d.slicer.name)}</button>` : '<span class="dim">Downloaden is voor jouw account niet ingeschakeld.</span>'}<button id="vx">Sluiten</button></div>`;
+${ME.can_download ? slicerPick() : ''}
+<div class="row" style="margin-top:auto">${ME.can_download ? `<a class="btn" href="/api/file/${m.id}" download>⬇ Download</a><button id="vslic" title="De slicer haalt het bestand zelf op via een tijdelijke link">▶ Openen in ${esc(slicerName())}</button>` : '<span class="dim">Downloaden is voor jouw account niet ingeschakeld.</span>'}<button id="vx">Sluiten</button></div>`;
 }
 function sideHTML(m) {
   const avail = L.d.categories.filter(c => !m.cats.includes(c.id));
@@ -431,7 +439,8 @@ ${fitHTML(m)}${infoHTML(m)}
 <input id="vnew" placeholder="Naam nieuwe categorie (Enter)" style="display:none;margin-top:6px"></div>
 ${logHTML(m)}
 ${bbHTML(m)}
-<div class="row" style="margin-top:auto"><button id="vslic" title="De slicer haalt het bestand zelf op via een tijdelijke link">▶ Openen in ${esc(L.d.slicer.name)}</button>${L.d.local ? '<button id="vopen" title="Met het standaardprogramma van je computer">Openen met standaardprogramma</button>' : ''}</div>
+${slicerPick()}
+<div class="row" style="margin-top:auto"><button id="vslic" title="De slicer haalt het bestand zelf op via een tijdelijke link">▶ Openen in ${esc(slicerName())}</button>${L.d.local ? '<button id="vopen" title="Met het standaardprogramma van je computer">Openen met standaardprogramma</button>' : ''}</div>
 <div class="row"><button id="vsnap" title="Draai het model en gebruik de huidige weergave als thumbnail">📷 Weergave als thumbnail</button></div>
 <div class="row"><button id="vre" title="Terug naar de automatische thumbnail">Thumbnail opnieuw</button><a class="btn" href="/api/file/${m.id}" download>⬇ Download</a><button id="vx">Sluiten</button></div>`;
 }
@@ -519,7 +528,7 @@ $('#modal').onclick = run(async e => {
     $('#viewer').textContent = 'Laden…'; $('#ptabs').innerHTML = plateTabs(cur(), pl); startViewer($('#viewer'), cur(), pl); return;
   }
   if (t.id === 'vslic') {
-    const r = await api(`/api/models/${openId}/link`, 'POST');
+    const r = await api(`/api/models/${openId}/link`, 'POST', {slicer: ownSlicer()});
     location.href = r.scheme + encodeURIComponent(location.origin + r.path);
     return toast(`Link naar ${r.slicer} verstuurd. Opent het niet? Controleer of ${r.slicer} is geïnstalleerd, of download het bestand en open het zelf.`, 'info');
   }
@@ -565,7 +574,11 @@ $('#modal').oninput = e => {  // bronlink meteen klikbaar zodra er een geldige l
   const v = e.target.value.trim(), a = $('#vsrcl');
   if (/^https?:\/\//i.test(v)) { a.href = v; a.hidden = false; } else { a.removeAttribute('href'); a.hidden = true; }
 };
-$('#modal').onchange = e => { if (e.target.id === 'bbp') showBbColors(e.target.value); if (e.target.id === 'vsel') { const n = e.target.value === '__new'; $('#vnew').style.display = n ? '' : 'none'; if (n) $('#vnew').focus(); } };
+async function setSlicer(v) {
+  if (ME.auth) await api('/api/me/prefs', 'POST', {slicer: v}); else try { localStorage.setItem('slicer', v); } catch (x) { /* privévenster */ }
+  L.d.slicer.own = v; $('#vslic').textContent = `▶ Openen in ${slicerName()}`; toast(`Jouw slicer is nu ${slicerName()}`);
+}
+$('#modal').onchange = e => { if (e.target.id === 'vslp') return run(setSlicer)(e.target.value); if (e.target.id === 'bbp') showBbColors(e.target.value); if (e.target.id === 'vsel') { const n = e.target.value === '__new'; $('#vnew').style.display = n ? '' : 'none'; if (n) $('#vnew').focus(); } };
 $('#modal').onkeydown = run(async e => { if (e.isComposing) return; if (e.key === 'Enter' && e.target.id === 'vnew') await addCat(); if (e.key === 'Enter' && (e.target.id === 'vd' || e.target.id === 'vf')) $('#vs').click(); if (e.key === 'Escape') closeModal(); });
 async function addCat() {
   const v = $('#vsel').value; let id;
@@ -650,8 +663,12 @@ function pickFolder(hidden) {  // hidden: ook mappen met een punt tonen (voor de
     m.innerHTML = '<div class="back"><div class="pick"><b>Kies een map</b><div class="row"><input id="fp" placeholder="Typ of plak een pad, bijv. D:&#92;3D of &#92;&#92;nas&#92;modellen"><button id="fgo">Ga</button></div><div id="func" class="dim"></div><ul id="fl"></ul><div class="row"><button class="p" id="fok">Kies deze map</button><button id="fcx">Annuleren</button></div></div></div>';
     m.style.display = 'block';
     let path = '';
+    let nr = 0;
     const go = run(async p => {
-      const d = await api('/api/fs?' + (hidden ? 'hidden=1&' : '') + (p ? 'path=' + encodeURIComponent(p) : '')); path = d.path; $('#fp').value = d.path;
+      const my = ++nr, was = $('#fp').value;
+      const d = await api('/api/fs?' + (hidden ? 'hidden=1&' : '') + (p ? 'path=' + encodeURIComponent(p) : ''));
+      if (my !== nr || !$('#fp') || $('#fp').value !== was) return;  // intussen iets anders gekozen of getypt: dit antwoord niet meer gebruiken
+      path = d.path; $('#fp').value = d.path;
       $('#fl').innerHTML = (d.parent !== null && d.path ? `<li data-p="${esc(d.parent)}">⬑ ..</li>` : '') + (d.dirs.map(x => `<li data-p="${esc(x.path)}">📁 ${esc(x.name)}${x.unc ? ` <span class="dim">→ ${esc(x.unc)}</span>` : ''}</li>`).join('') || '<li class="dim">(geen submappen)</li>');
       $('#func').innerHTML = d.unc ? `Netwerkpad: <code>${esc(d.unc)}</code> <button id="funcb" data-u="${esc(d.unc)}">Dit netwerkpad kiezen</button>`
         : !d.path ? 'Voor een netwerkshare zonder stationsletter: typ hierboven het pad (server én share, bijv. &#92;&#92;nas&#92;modellen) en kies Ga.' : '';
@@ -802,7 +819,7 @@ V['settings/printers'] = async () => {
     const [ps, presets] = await Promise.all([api('/api/printers'), api('/api/printers/presets')]); L.presets = presets;
     $('#view').innerHTML = '<p class="dim">Met de bedgrootte van je printers laat de bibliotheek zien welke modellen passen (een model mag 90° gedraaid worden). Controleer de maten van de voorinstellingen altijd met je eigen printer.</p>'
       + (ps.length ? tbl(['Naam', 'Bed X × Y × Z (mm)', ''], ps.map(p => `<tr><td>${esc(p.name)}</td><td>${p.bed_x} × ${p.bed_y} × ${p.bed_z}</td><td><button data-edit="${p.id}" data-n="${esc(p.name)}" data-s="${p.bed_x}x${p.bed_y}x${p.bed_z}">Wijzigen</button> <button class="d" data-del="${p.id}">Verwijderen</button></td></tr>`)) : '<p class="empty">Nog geen printers.</p>')
-      + `<h3>Printer toevoegen</h3><div class="row" style="max-width:820px;flex-wrap:wrap"><select id="pp"><option value="">Voorinstelling…</option>${presets.map((x, i) => `<option value="${i}">${esc(x.name)}</option>`).join('')}</select><input id="pn" placeholder="Naam"><input id="px" type="number" placeholder="X" style="max-width:90px"><input id="py" type="number" placeholder="Y" style="max-width:90px"><input id="pz" type="number" placeholder="Z" style="max-width:90px"><button class="p" id="pa">Toevoegen</button></div>`;
+      + `<h3>Printer toevoegen</h3><div class="row" style="max-width:820px;flex-wrap:wrap"><select id="pp" aria-label="Merk en model" style="flex:2 1 220px">${presetOpts(presets)}</select><input id="pn" placeholder="Naam"><input id="px" type="number" placeholder="X" style="max-width:90px"><input id="py" type="number" placeholder="Y" style="max-width:90px"><input id="pz" type="number" placeholder="Z" style="max-width:90px"><button class="p" id="pa">Toevoegen</button></div>`;
   });
   $('#view').onchange = e => { if (e.target.id === 'pp' && e.target.value !== '') { const x = L.presets[+e.target.value]; $('#pn').value = x.name; $('#px').value = x.bed_x; $('#py').value = x.bed_y; $('#pz').value = x.bed_z; } };
   $('#view').onclick = run(async e => {
@@ -824,10 +841,10 @@ V['settings/users'] = async () => {
     const us = await api('/api/users');
     $('#view').innerHTML = (us.length ? '<p class="dim">Beheerders mogen alles. Een gast ("kijker") kan de bibliotheek bekijken en, als je dat toestaat, modellen downloaden en in de slicer openen. Met de optie Uploaden mag een gast ook nieuwe modellen uploaden (naar een map en categorie naar keuze); beheerders mogen dat altijd. Een gast kan verder niets wijzigen en ziet geen notities, logboek of bestandspaden op je schijf. Downloads van gasten komen in Activiteit → Geschiedenis.</p>'
         : '<p class="warn">Er zijn nog geen accounts: iedereen met toegang tot dit adres kan alles. Maak hieronder je eigen beheerdersaccount aan; daarna moet iedereen inloggen.</p>')
-      + (us.length ? tbl(['Gebruiker', 'E-mail', 'Rol', 'Downloaden', 'Uploaden', 'Actief', 'Laatste login', ''], us.map(u => `<tr><td>${esc(u.username)}${u.me ? ' <span class="dim">(jij)</span>' : ''}</td><td class="dim">${esc(u.email) || '–'}</td>
+      + (us.length ? tbl(['Gebruiker', 'Rol', 'Downloaden', 'Uploaden', 'Actief', 'Laatste login', ''], us.map(u => `<tr><td class="brk">${esc(u.username)}${u.me ? ' <span class="dim">(jij)</span>' : ''}${u.email && u.email.toLowerCase() !== u.username.toLowerCase() ? `<br><span class="dim">${esc(u.email)}</span>` : ''}</td>
         <td><select data-role="${u.id}"><option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Beheerder</option><option value="viewer" ${u.role === 'viewer' ? 'selected' : ''}>Gast (kijker)</option></select></td>
         <td><input type="checkbox" data-dl="${u.id}" ${u.can_download ? 'checked' : ''}></td><td>${u.role === 'admin' ? '<span class="dim">altijd</span>' : `<input type="checkbox" data-up="${u.id}" ${u.can_upload ? 'checked' : ''}>`}</td><td><input type="checkbox" data-act="${u.id}" ${u.active ? 'checked' : ''}></td><td class="dim">${fdate(u.last_login)}</td>
-        <td><button data-em="${u.id}" data-n="${esc(u.username)}" data-v="${esc(u.email)}">E-mail</button> <button data-pw="${u.id}" data-n="${esc(u.username)}">Wachtwoord</button> <button class="d" data-del="${u.id}" data-n="${esc(u.username)}">Verwijderen</button></td></tr>`)) : '')
+        <td><div class="act"><button data-em="${u.id}" data-n="${esc(u.username)}" data-v="${esc(u.email)}">E-mail</button> <button data-pw="${u.id}" data-n="${esc(u.username)}">Wachtwoord</button> <button class="d" data-del="${u.id}" data-n="${esc(u.username)}">Verwijderen</button></div></td></tr>`)) : '')
       + `<h3>${us.length ? 'Gebruiker toevoegen' : 'Eerste beheerder aanmaken'}</h3><div class="row" style="max-width:860px;flex-wrap:wrap"><input id="nu" placeholder="Gebruikersnaam" autocomplete="off"><input id="ne" type="email" placeholder="E-mailadres (optioneel)" autocomplete="off"><input id="np" type="password" placeholder="Wachtwoord (minstens 8 tekens)" autocomplete="new-password">${us.length ? '<select id="nr" style="flex:0 0 auto"><option value="viewer">Gast (kijker)</option><option value="admin">Beheerder</option></select><label style="white-space:nowrap"><input type="checkbox" id="nd" checked> mag downloaden</label><label style="white-space:nowrap"><input type="checkbox" id="nu2"> mag uploaden</label>' : ''}<button class="p" id="na">${us.length ? 'Toevoegen' : 'Account aanmaken'}</button></div>`
       + (us.length ? '<h3>Inloggen uitzetten</h3><p class="dim">Verwijdert alle accounts; daarna heeft iedereen met toegang tot dit adres weer alle rechten.</p><button class="d" id="nclear">Alle accounts verwijderen</button>' : '')
       + '<p class="dim" style="margin-top:24px">Zet de app niet rechtstreeks op internet: gebruik daarvoor HTTPS, bijvoorbeeld via de reverse proxy van je NAS. Wachtwoorden worden versleuteld opgeslagen; na 5 foute pogingen is inloggen 10 minuten geblokkeerd.</p>';
@@ -937,9 +954,9 @@ V['settings/general'] = async () => {
   const s = await api('/api/settings');
   $('#view').innerHTML = `<h3>Server</h3><div class="form"><label>Adres</label><span>${esc(s.host)}:${s.port} <span class="dim">(via omgevingsvariabelen HOST / PORT)</span></span><label>Versie</label><span>${esc(s.version)}</span></div>
 <h3>Gebruikers en toegang</h3><p class="dim">Accounts, inloggen en gasten die modellen mogen bekijken en downloaden beheer je onder <a href="#/settings/users">Instellingen → Gebruikers</a>.</p>
-<h3>Slicer</h3><div class="form"><label>"Openen in slicer" via link</label><select id="slc">${[['bambustudio', 'Bambu Studio'], ['orcaslicer', 'OrcaSlicer'], ['prusaslicer', 'PrusaSlicer']].map(([v, n]) => `<option value="${v}" ${s.slicer === v ? 'selected' : ''}>${n}</option>`).join('')}</select><small>De slicer haalt het bestand zelf op via een tijdelijke link (10 minuten), dus het adres van deze app moet vanaf je computer bereikbaar zijn. Lukt dat niet, download het bestand of gebruik "Openen met standaardprogramma" (alleen als de app op deze computer draait).</small><span></span><button class="p" id="slsave">Opslaan</button></div>
-<h3>Spoolman</h3><div class="form"><label>Adres van Spoolman</label><input id="smu" value="${esc(s.spoolman_url)}" placeholder="http://spoolman:7912"><small>Optioneel. Dan kun je bij een print het verbruik van een spoel laten aftrekken. De app moet Spoolman kunnen bereiken (in Docker: de containernaam of het NAS-adres).</small><span></span><div class="row"><button class="p" id="smsave">Opslaan</button><button id="smtest">Verbinding testen</button></div></div>
-<h3>Bambuddy</h3><div class="form"><label>Adres van Bambuddy</label><input id="bbu" value="${esc(s.bambuddy_url)}" placeholder="http://192.168.1.20:8000"><label>API-sleutel van Bambuddy</label><input id="bbk" type="password" autocomplete="off" value="" placeholder="${s.bambuddy_key_set ? '•••••••• (opgeslagen, leeg laten om te behouden)' : 'Plak hier de sleutel uit Bambuddy'}"><small>Optioneel. Maak in Bambuddy onder Instellingen → API Keys een sleutel. Daarmee kun je een model naar Bambuddy sturen (bibliotheek of wachtrij) en wordt de printgeschiedenis van Bambuddy elke 30 minuten overgenomen in het printlogboek. De sleutel wordt in de database van deze app opgeslagen en nooit teruggestuurd naar de browser.</small><span></span><div class="row"><button class="p" id="bbsave">Opslaan</button><button id="bbtest">Verbinding testen</button><button id="bbsync">Nu synchroniseren</button><button id="bbclear">Sleutel wissen</button></div><span></span><small id="bbinfo" class="dim"></small></div>
+<h3>Slicer</h3><div class="form"><label>Standaard voor iedereen</label><select id="slc">${SLICERS.map(([v, n]) => `<option value="${v}" ${s.slicer === v ? 'selected' : ''}>${n}</option>`).join('')}</select><small>Iedere gebruiker kan bij een model zelf een andere slicer kiezen.<br>De slicer haalt het bestand zelf op via een tijdelijke link (10 minuten), dus het adres van deze app moet vanaf je computer bereikbaar zijn. Lukt dat niet, download het bestand of gebruik "Openen met standaardprogramma" (alleen als de app op deze computer draait).</small><span></span><button class="p" id="slsave">Opslaan</button></div>
+<h3>Spoolman</h3><div class="form"><label>Adres van Spoolman</label><input id="smu" value="${esc(s.spoolman_url)}" placeholder="http://spoolman:7912"><small>Optioneel. Dan kun je bij een print het verbruik van een spoel laten aftrekken. De app moet Spoolman kunnen bereiken (in Docker: de containernaam of het NAS-adres).</small><span></span><div class="btns"><button class="p" id="smsave">Opslaan</button><button id="smtest">Verbinding testen</button></div></div>
+<h3>Bambuddy</h3><div class="form"><label>Adres van Bambuddy</label><input id="bbu" value="${esc(s.bambuddy_url)}" placeholder="http://192.168.1.20:8000"><label>API-sleutel van Bambuddy</label><input id="bbk" type="password" autocomplete="off" value="" placeholder="${s.bambuddy_key_set ? '•••••••• (opgeslagen, leeg laten om te behouden)' : 'Plak hier de sleutel uit Bambuddy'}"><small>Optioneel. Maak in Bambuddy onder Instellingen → API Keys een sleutel. Daarmee kun je een model naar Bambuddy sturen (bibliotheek of wachtrij) en wordt de printgeschiedenis van Bambuddy elke 30 minuten overgenomen in het printlogboek. De sleutel wordt in de database van deze app opgeslagen en nooit teruggestuurd naar de browser.</small><span></span><div class="btns"><button class="p" id="bbsave">Opslaan</button><button id="bbtest">Verbinding testen</button><button id="bbsync">Nu synchroniseren</button><button id="bbclear">Sleutel wissen</button></div><span></span><small id="bbinfo" class="dim"></small></div>
 <h3>API-sleutel</h3><div class="form"><label>Sleutel</label><input id="ak" readonly value="${esc(s.api_key)}"><small>Meesturen als header X-Api-Key om zonder wachtwoord bij de API te komen.</small><span></span><button id="rk">Nieuwe sleutel genereren</button></div>`;
   if (s.bambuddy_url && s.bambuddy_key_set) api('/api/bambuddy/status').then(r => { if ($('#bbinfo')) $('#bbinfo').textContent = bbInfo(r.sync); }).catch(() => {});
   $('#view').onclick = run(async e => {
@@ -986,8 +1003,70 @@ V['system/logs'] = async () => {
   stopFn = (id => () => clearInterval(id))(setInterval(load, 3000)); await load();
 };
 
+// ------------------------------------------------------------ eerste keer starten: wizard
+async function setupWizard() {
+  setupUp = true;
+  $('#nav').replaceChildren(); $('#nav').style.display = 'none'; $('#top').style.display = 'none'; $('#banner').style.display = 'none';
+  const ST = [['admin', 'Beheerder'], ['map', 'Map met modellen'], ['print', 'Printers en slicer'], ['klaar', 'Klaar']];
+  let at = 0, d = {}, err = '';
+  const step = () => ST[at][0], fetchAll = async () => {
+    const [roots, ps, presets, s] = await Promise.all([api('/api/roots'), api('/api/printers'), api('/api/printers/presets'), api('/api/settings')]);
+    d = {roots: roots.roots || roots, ps, presets, s};
+  };
+  const fld = (l, h, help = '') => `<label class="wf"><span>${l}</span>${h}${help ? `<small class="dim">${help}</small>` : ''}</label>`;
+  const list = (xs, f, none) => xs.length ? `<ul class="wl">${xs.map(f).join('')}</ul>` : `<p class="dim">${none}</p>`;
+  const nav = (next, id, skip) => `<div class="wn">${at > 1 ? '<button data-back>Vorige</button>' : ''}<span></span>${skip ? '<button data-skip>Overslaan</button>' : ''}<button class="p" id="${id}">${next}</button></div>`;
+  const body = {
+    admin: () => `<p>Maak eerst je eigen beheerdersaccount aan. Daarmee beheer je de app; zonder account kan niemand erin.</p>${fld('Gebruikersnaam', '<input id="wu" autocomplete="username" maxlength="40">')}${fld('E-mailadres (optioneel)', '<input id="we" type="email" autocomplete="email">')}${fld('Wachtwoord', '<input id="wp" type="password" autocomplete="new-password">', 'Minstens 8 tekens.')}${fld('Wachtwoord herhalen', '<input id="wp2" type="password" autocomplete="new-password">')}${nav('Account aanmaken', 'wadmin')}${langBlock()}${themeBlock()}`,
+    map: () => `<p>In welke map staan je 3D-modellen? De app zoekt daarin en maakt zelf de voorbeelden.</p>${list(d.roots, r => `<li><span>📁 ${esc(r.path)}</span><span class="${r.ok ? 'ok' : 'err'}">${r.ok ? '✓ bereikbaar' : '✗ niet bereikbaar'}</span></li>`, 'Nog geen map gekozen.')}<div class="row"><input id="wr" placeholder="/mnt/3d-modellen" aria-label="Pad naar de map"><button id="wpick">Bladeren…</button><button id="wradd">Toevoegen</button></div><label class="wc"><input type="checkbox" id="ww" > De app mag bestanden in deze map opslaan, hernoemen en verplaatsen</label><p class="dim">Nodig voor uploaden en opruimen. Je kunt dit later aanpassen. Een netwerkmap moet al gekoppeld zijn op de server.</p>${nav('Volgende', 'wnext', !d.roots.length)}`,
+    print: () => `<p>Met welk programma open je modellen, en welke printers zijn er? Dan zie je per model of het past. Je kunt dit overslaan.</p>${fld('Slicer', `<select id="wsl">${SLICERS.map(([v, n]) => `<option value="${v}" ${d.s.slicer === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`)}${fld('Printer', `<div class="row"><select id="wpp" aria-label="Merk en model">${presetOpts(d.presets)}</select><button id="wpadd" type="button">Toevoegen</button></div>`)}${list(d.ps, p => `<li><span>${esc(p.name)} <span class="dim">${p.bed_x} × ${p.bed_y} × ${p.bed_z} mm</span></span><button data-wpd="${p.id}">Verwijderen</button></li>`, 'Nog geen printers.')}${nav('Volgende', 'wnext')}`,
+    klaar: () => `<p>De basis staat klaar.</p><ul class="wl"><li><span>Mappen</span><b>${d.roots.length}</b></li><li><span>Printers</span><b>${d.ps.length}</b></li></ul>${d.roots.length ? '' : '<p class="warn">Je hebt nog geen map met modellen gekozen. Doe dat bij Instellingen › Mediabeheer.</p>'}<p class="dim">Handig om hierna in te stellen: gasten (Instellingen › Gebruikers) en Bambuddy of Spoolman (Instellingen › Algemeen).</p>${nav('Naar de bibliotheek', 'wdone')}`,
+  };
+  const draw = () => {
+    $('#view').innerHTML = `<div class="wiz"><div class="wh"><img src="/static/logo.svg" alt="" width="48" height="48"><h2>Model<span style="color:var(--link)">arr</span></h2></div><ol class="wp">${ST.map(([, n], i) => `<li class="${i < at ? 'done' : i === at ? 'on' : ''}" ${i === at ? 'aria-current="step"' : ''}>${n}</li>`).join('')}</ol><h3>${ST[at][1]}</h3>${body[step()]()}<p class="err" id="werr" role="alert">${esc(err)}</p></div>`;
+    err = ''; const f = $('#view').querySelector && $('#view').querySelector('.wiz input:not([type=checkbox]),.wiz select'); if (f && f.focus) f.focus();
+  };
+  const go = async n => { at = Math.max(0, Math.min(ST.length - 1, n)); if (at > 0) await fetchAll(); draw(); };
+  const addRoot = async p => { const r = await api('/api/roots', 'POST', {path: p}); if ($('#ww').checked) await api('/api/roots/' + r.id, 'PUT', {allow_write: true}); await go(at); };
+  const act = async t => {
+    if (themeClick({target: t})) return;
+    if (t.dataset.lang) return I18N.setLang(t.dataset.lang);
+    if (t.id === 'wadmin') {
+      if ($('#wp').value !== $('#wp2').value) throw new Error('De wachtwoorden zijn niet hetzelfde');
+      await api('/api/users', 'POST', {username: $('#wu').value, email: $('#we').value, password: $('#wp').value}); ME = await api('/api/me'); return go(1);
+    }
+    if ('back' in t.dataset) return go(at - 1);
+    if ('skip' in t.dataset) return go(at + 1);
+    if (t.id === 'wpick') { const p = await pickFolder(); if (p) await addRoot(p); return; }
+    if (t.id === 'wradd') return addRoot($('#wr').value.trim());
+    if (t.id === 'wpadd') {
+      const x = d.presets[+$('#wpp').value]; if ($('#wpp').value === '' || !x) throw new Error('Kies eerst een printer');
+      await api('/api/settings', 'POST', {slicer: $('#wsl').value}); await api('/api/printers', 'POST', {name: x.name, bed_x: x.bed_x, bed_y: x.bed_y, bed_z: x.bed_z}); return go(at);
+    }
+    if (t.dataset.wpd) { await api('/api/printers/' + t.dataset.wpd, 'DELETE'); return go(at); }
+    if (t.id === 'wnext') {
+      if (step() === 'map' && $('#wr').value.trim()) await addRoot($('#wr').value.trim());
+      else if (step() === 'map' && !d.roots.length) throw new Error('Kies eerst een map, of sla deze stap over');
+      if (step() === 'print') await api('/api/settings', 'POST', {slicer: $('#wsl').value});
+      return go(at + 1);
+    }
+    if (t.id === 'wdone') { await api('/api/setup/finish', 'POST'); location.hash = '#/library'; location.reload(); }
+  };
+  let busy = false;
+  const run1 = async t => { if (busy) return; busy = true; try { await act(t); } catch (e) { if ($('#werr')) $('#werr').textContent = e.message; } finally { busy = false; } };
+  $('#view').onclick = e => { const b = e.target.closest ? e.target.closest('button') : e.target; if (b) return run1(b); };
+  $('#view').onkeydown = e => {  // Enter doet wat de knop naast of onder het veld doet
+    if (e.key !== 'Enter' || e.isComposing || !/^(INPUT)$/.test(e.target.tagName)) return;
+    e.preventDefault(); return run1($({admin: '#wadmin', map: '#wradd'}[step()] || '#wnext'));
+  };
+  if (ME.setup === 'account') return go(0);
+  await fetchAll();  // onderbroken wizard: verder bij de eerste stap die nog niet klaar is
+  await go(!d.roots.length ? 1 : ST.length - 2);
+}
+
 async function boot() {
   try { ME = await api('/api/me'); } catch (e) { /* server tijdelijk weg: toon de app zonder account */ }
+  if (ME.setup) return setupWizard();
   if (ME.auth && !ME.user) return showLogin();
   buildNav(); route(); poll();
 }

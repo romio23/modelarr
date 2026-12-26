@@ -1,5 +1,6 @@
 """Test: tijdelijke slicer-links (/dl/...) en 'openen met standaardprogramma'. De slicer zelf wordt niet gestart.
 Gebruik: python tests/test_links.py"""
+import os; os.environ.setdefault('ALLOW_NO_LOGIN', '1')  # deze tests werken deels zonder accounts
 import io, os, shutil, sys, tempfile, time, zipfile
 import trimesh
 from werkzeug.security import generate_password_hash
@@ -17,7 +18,7 @@ A.scan(); L = {m['name']: m for m in c.get('/api/library').get_json()['models']}
 loose, member = L['my model (v2)'], L['inner']
 check('model en zip-onderdeel staan in de bibliotheek', loose and member and member['container'] == 'pack.zip')
 lib = c.get('/api/library').get_json()
-check('bibliotheek meldt de gekozen slicer (standaard Bambu Studio)', lib['slicer'] == {'name': 'Bambu Studio', 'scheme': 'bambustudio://open?file='}, lib['slicer'])
+check('bibliotheek meldt de gekozen slicer (standaard Bambu Studio)', lib['slicer'] == {'name': 'Bambu Studio', 'scheme': 'bambustudio://open?file=', 'std': 'Bambu Studio', 'own': ''}, lib['slicer'])
 r = c.post(f"/api/models/{loose['id']}/link").get_json(); path = r['path']
 check('link: /dl/<id>.<verloop>.<handtekening>/<bestandsnaam>, spaties en haakjes gecodeerd', path.startswith(f"/dl/{loose['id']}.") and path.endswith('/my%20model%20%28v2%29.stl') and r['expires'] == 600 and r['scheme'].startswith('bambustudio://'), path)
 g = c.get(path); check('link levert het bestand', g.status_code == 200 and g.data == BOX)
@@ -34,6 +35,25 @@ z = c.get(c.post(f"/api/models/{member['id']}/link").get_json()['path']); check(
 os.rename(f'{M}/my model (v2).stl', f'{M}/weg.stl'); check('bestand verdwenen na het maken van de link: 404', c.get(path).status_code == 404); os.rename(f'{M}/weg.stl', f'{M}/my model (v2).stl')
 check('slicer wijzigen: onbekende geweigerd, OrcaSlicer wordt gebruikt', c.post('/api/settings', json={'slicer': 'nonsens'}).status_code == 400 and c.post('/api/settings', json={'slicer': 'orcaslicer'}).status_code == 200 and c.post(f"/api/models/{loose['id']}/link").get_json()['scheme'] == 'orcaslicer://open?file=')
 c.post('/api/settings', json={'slicer': 'bambustudio'})
+# ---- eigen slicer per gebruiker
+H = {'X-Requested-With': 'modelbib'}; LK = f"/api/models/{loose['id']}/link"
+check('zonder accounts: keuze bij het verzoek telt, onzin valt terug op de standaard', c.post(LK, json={'slicer': 'cura'}).get_json()['slicer'] == 'UltiMaker Cura' and all(c.post(LK, json=x).get_json()['slicer'] == 'Bambu Studio' for x in ({'slicer': 'nonsens'}, {'slicer': ''}, {'slicer': [1]}, [])))
+check('  en er is geen account om een voorkeur bij te bewaren', c.post('/api/me/prefs', json={'slicer': 'cura'}).status_code == 400)
+adm = A.app.test_client(); adm.post('/api/users', json={'username': 'baas', 'password': 'wachtwoord1'}, headers=H); low = 'student' if 'student' in getattr(A, 'ROLES', ()) else 'viewer'
+def user(n, dl):
+    with A.db() as d: d.execute('INSERT INTO users(username, pw_hash, role, can_download, active, ver, created) VALUES(?,?,?,?,1,0,1)', (n, generate_password_hash('wachtwoord1'), low, dl))
+    x = A.app.test_client(); x.post('/api/login', json={'username': n, 'password': 'wachtwoord1'}, headers=H); return x
+jan, piet = user('jan', 1), user('piet', 1); S = lambda x: x.get('/api/library').get_json()['slicer']
+check('gebruiker kiest een eigen slicer', jan.post('/api/me/prefs', json={'slicer': 'cura'}, headers=H).status_code == 200 and (S(jan)['name'], S(jan)['own'], S(jan)['std']) == ('UltiMaker Cura', 'cura', 'Bambu Studio'), S(jan))
+check('  anderen houden de standaard', S(piet)['name'] == S(adm)['name'] == 'Bambu Studio')
+check('  onbekende slicer geweigerd', jan.post('/api/me/prefs', json={'slicer': 'nonsens'}, headers=H).status_code == 400 and S(jan)['own'] == 'cura')
+adm.post('/api/settings', json={'slicer': 'orcaslicer'}, headers=H); check('  nieuwe standaard geldt voor wie niets koos', S(piet)['name'] == 'OrcaSlicer' and S(jan)['name'] == 'UltiMaker Cura')
+check('  een gewone gebruiker kan de standaard niet wijzigen', jan.post('/api/settings', json={'slicer': 'cura'}, headers=H).status_code == 403)
+jan.post('/api/me/prefs', json={'slicer': ''}, headers=H); check('  terug naar de standaard', S(jan)['name'] == 'OrcaSlicer' and S(jan)['own'] == '')
+if low == 'student':
+    q = lambda: jan.get('/api/me').get_json()['share_default']; b = q(); jan.post('/api/me/prefs', json={'share_default': not b}, headers=H); jan.post('/api/me/prefs', json={'slicer': 'cura'}, headers=H)
+    check('  slicer kiezen laat de deelkeuze ongemoeid', q() == (not b), (b, q()))
+adm.post('/api/settings', json={'slicer': 'bambustudio'}, headers=H); adm.post('/api/users/clear', json={'confirm': True}, headers=H)
 # ---- openen met standaardprogramma
 opened = []; A.open_file = opened.append; A.OPEN_OK = True
 check('niet-lokale gebruiker (10.0.0.5): geweigerd (403), niets geopend', c.post(f"/api/models/{loose['id']}/open", environ_overrides={'REMOTE_ADDR': '10.0.0.5'}).status_code == 403 and not opened)

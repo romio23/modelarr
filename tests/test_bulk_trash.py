@@ -1,4 +1,5 @@
 """Test: meerdere dubbele bestanden in één keer naar de prullenbak; nooit de laatste kopie; geen overschrijven bij gelijke namen. Gebruik: python tests/test_bulk_trash.py"""
+import os; os.environ.setdefault('ALLOW_NO_LOGIN', '1')  # deze tests werken deels zonder accounts
 import os, shutil, sys, tempfile, time
 import trimesh
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); ROOT = os.path.join(tempfile.gettempdir(), 'modelbib-bulktrash')
