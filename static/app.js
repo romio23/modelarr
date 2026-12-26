@@ -28,7 +28,11 @@ const linkify = s => esc(s).replace(/(https?:\/\/[^\s<)]+)/g, u => `<a href="${u
 const tbl = (head, rows, cls = '') => `<div class="tw ${cls}"><table><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>${rows.join('')}</table></div>`;
 const SLICERS = [['bambustudio', 'Bambu Studio'], ['orcaslicer', 'OrcaSlicer'], ['prusaslicer', 'PrusaSlicer'], ['crealityprint', 'Creality Print'], ['cura', 'UltiMaker Cura']];
 // Voorinstellingen voor printers, per merk gegroepeerd
-const presetOpts = ps => { const g = {}; ps.forEach((x, i) => (g[x.brand || 'Overig'] ||= []).push(`<option value="${i}">${esc(x.name)}</option>`)); return '<option value="">Kies een model…</option>' + Object.entries(g).map(([b, o]) => `<optgroup label="${esc(b)}">${o.join('')}</optgroup>`).join(''); };
+// Eigen slicer: met een account bewaart de server hem, zonder accounts deze browser
+const ownSlicer = () => { let o = L.d.slicer.own; if (!ME.auth) try { o = localStorage.getItem('slicer'); } catch (x) { /* privévenster */ } return SLICERS.some(x => x[0] === o) ? o : ''; };
+const slicerName = () => { const o = ownSlicer(); return o ? SLICERS.find(x => x[0] === o)[1] : L.d.slicer.std || L.d.slicer.name; };
+const slicerPick = () => { const o = ownSlicer(); return `<div class="f"><small>Mijn slicer</small><select id="vslp" aria-label="Mijn slicer" title="Alleen voor jou; anderen houden hun eigen keuze"><option value="">Standaard (${esc(L.d.slicer.std || L.d.slicer.name)})</option>${SLICERS.map(([v, n]) => `<option value="${v}" ${v === o ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`; };
+const presetOpts = ps => { const g = {}; ps.forEach((x, i) => (g[x.brand || 'Overig'] ||= []).push(`<option value="${i}">${esc(x.name)}${x.note ? ` (${esc(x.note)})` : ''}</option>`)); return '<option value="">Kies een model…</option>' + Object.entries(g).map(([b, o]) => `<optgroup label="${esc(b)}">${o.join('')}</optgroup>`).join(''); };
 let ME = {auth: false, user: null, role: 'admin', can_download: true, can_upload: true}, inAuto = false, onRev = null, stopFn = null, lastRev = null, openId = null, reloadLib = null, vw = null;
 const adm = () => ME.role === 'admin';
 
@@ -415,7 +419,8 @@ function sideHTMLViewer(m) {  // alleen-lezen weergave voor gasten
 <div class="info">${dimTxt(m)}${m.tris ? ' · ' + m.tris.toLocaleString(I18N.LOC) + ' driehoeken' : ''} · ${fsize(m.size)}${m.container ? `<br>In zip: <b>${esc(m.container)}</b>` : ''}<br><span class="dim">${esc(m.path)}</span></div>
 ${src}${fitHTML(m)}${infoHTML(m)}
 <b>Categorieën</b><div class="chips" style="padding:0">${cats}</div>
-<div class="row" style="margin-top:auto">${ME.can_download ? `<a class="btn" href="/api/file/${m.id}" download>⬇ Download</a><button id="vslic" title="De slicer haalt het bestand zelf op via een tijdelijke link">▶ Openen in ${esc(L.d.slicer.name)}</button>` : '<span class="dim">Downloaden is voor jouw account niet ingeschakeld.</span>'}<button id="vx">Sluiten</button></div>`;
+${ME.can_download ? slicerPick() : ''}
+<div class="row" style="margin-top:auto">${ME.can_download ? `<a class="btn" href="/api/file/${m.id}" download>⬇ Download</a><button id="vslic" title="De slicer haalt het bestand zelf op via een tijdelijke link">▶ Openen in ${esc(slicerName())}</button>` : '<span class="dim">Downloaden is voor jouw account niet ingeschakeld.</span>'}<button id="vx">Sluiten</button></div>`;
 }
 function sideHTML(m) {
   const avail = L.d.categories.filter(c => !m.cats.includes(c.id));
@@ -434,7 +439,8 @@ ${fitHTML(m)}${infoHTML(m)}
 <input id="vnew" placeholder="Naam nieuwe categorie (Enter)" style="display:none;margin-top:6px"></div>
 ${logHTML(m)}
 ${bbHTML(m)}
-<div class="row" style="margin-top:auto"><button id="vslic" title="De slicer haalt het bestand zelf op via een tijdelijke link">▶ Openen in ${esc(L.d.slicer.name)}</button>${L.d.local ? '<button id="vopen" title="Met het standaardprogramma van je computer">Openen met standaardprogramma</button>' : ''}</div>
+${slicerPick()}
+<div class="row" style="margin-top:auto"><button id="vslic" title="De slicer haalt het bestand zelf op via een tijdelijke link">▶ Openen in ${esc(slicerName())}</button>${L.d.local ? '<button id="vopen" title="Met het standaardprogramma van je computer">Openen met standaardprogramma</button>' : ''}</div>
 <div class="row"><button id="vsnap" title="Draai het model en gebruik de huidige weergave als thumbnail">📷 Weergave als thumbnail</button></div>
 <div class="row"><button id="vre" title="Terug naar de automatische thumbnail">Thumbnail opnieuw</button><a class="btn" href="/api/file/${m.id}" download>⬇ Download</a><button id="vx">Sluiten</button></div>`;
 }
@@ -522,7 +528,7 @@ $('#modal').onclick = run(async e => {
     $('#viewer').textContent = 'Laden…'; $('#ptabs').innerHTML = plateTabs(cur(), pl); startViewer($('#viewer'), cur(), pl); return;
   }
   if (t.id === 'vslic') {
-    const r = await api(`/api/models/${openId}/link`, 'POST');
+    const r = await api(`/api/models/${openId}/link`, 'POST', {slicer: ownSlicer()});
     location.href = r.scheme + encodeURIComponent(location.origin + r.path);
     return toast(`Link naar ${r.slicer} verstuurd. Opent het niet? Controleer of ${r.slicer} is geïnstalleerd, of download het bestand en open het zelf.`, 'info');
   }
@@ -568,7 +574,11 @@ $('#modal').oninput = e => {  // bronlink meteen klikbaar zodra er een geldige l
   const v = e.target.value.trim(), a = $('#vsrcl');
   if (/^https?:\/\//i.test(v)) { a.href = v; a.hidden = false; } else { a.removeAttribute('href'); a.hidden = true; }
 };
-$('#modal').onchange = e => { if (e.target.id === 'bbp') showBbColors(e.target.value); if (e.target.id === 'vsel') { const n = e.target.value === '__new'; $('#vnew').style.display = n ? '' : 'none'; if (n) $('#vnew').focus(); } };
+async function setSlicer(v) {
+  if (ME.auth) await api('/api/me/prefs', 'POST', {slicer: v}); else try { localStorage.setItem('slicer', v); } catch (x) { /* privévenster */ }
+  L.d.slicer.own = v; $('#vslic').textContent = `▶ Openen in ${slicerName()}`; toast(`Jouw slicer is nu ${slicerName()}`);
+}
+$('#modal').onchange = e => { if (e.target.id === 'vslp') return run(setSlicer)(e.target.value); if (e.target.id === 'bbp') showBbColors(e.target.value); if (e.target.id === 'vsel') { const n = e.target.value === '__new'; $('#vnew').style.display = n ? '' : 'none'; if (n) $('#vnew').focus(); } };
 $('#modal').onkeydown = run(async e => { if (e.isComposing) return; if (e.key === 'Enter' && e.target.id === 'vnew') await addCat(); if (e.key === 'Enter' && (e.target.id === 'vd' || e.target.id === 'vf')) $('#vs').click(); if (e.key === 'Escape') closeModal(); });
 async function addCat() {
   const v = $('#vsel').value; let id;
@@ -944,7 +954,7 @@ V['settings/general'] = async () => {
   const s = await api('/api/settings');
   $('#view').innerHTML = `<h3>Server</h3><div class="form"><label>Adres</label><span>${esc(s.host)}:${s.port} <span class="dim">(via omgevingsvariabelen HOST / PORT)</span></span><label>Versie</label><span>${esc(s.version)}</span></div>
 <h3>Gebruikers en toegang</h3><p class="dim">Accounts, inloggen en gasten die modellen mogen bekijken en downloaden beheer je onder <a href="#/settings/users">Instellingen → Gebruikers</a>.</p>
-<h3>Slicer</h3><div class="form"><label>"Openen in slicer" via link</label><select id="slc">${SLICERS.map(([v, n]) => `<option value="${v}" ${s.slicer === v ? 'selected' : ''}>${n}</option>`).join('')}</select><small>De slicer haalt het bestand zelf op via een tijdelijke link (10 minuten), dus het adres van deze app moet vanaf je computer bereikbaar zijn. Lukt dat niet, download het bestand of gebruik "Openen met standaardprogramma" (alleen als de app op deze computer draait).</small><span></span><button class="p" id="slsave">Opslaan</button></div>
+<h3>Slicer</h3><div class="form"><label>Standaard voor iedereen</label><select id="slc">${SLICERS.map(([v, n]) => `<option value="${v}" ${s.slicer === v ? 'selected' : ''}>${n}</option>`).join('')}</select><small>Iedere gebruiker kan bij een model zelf een andere slicer kiezen.<br>De slicer haalt het bestand zelf op via een tijdelijke link (10 minuten), dus het adres van deze app moet vanaf je computer bereikbaar zijn. Lukt dat niet, download het bestand of gebruik "Openen met standaardprogramma" (alleen als de app op deze computer draait).</small><span></span><button class="p" id="slsave">Opslaan</button></div>
 <h3>Spoolman</h3><div class="form"><label>Adres van Spoolman</label><input id="smu" value="${esc(s.spoolman_url)}" placeholder="http://spoolman:7912"><small>Optioneel. Dan kun je bij een print het verbruik van een spoel laten aftrekken. De app moet Spoolman kunnen bereiken (in Docker: de containernaam of het NAS-adres).</small><span></span><div class="btns"><button class="p" id="smsave">Opslaan</button><button id="smtest">Verbinding testen</button></div></div>
 <h3>Bambuddy</h3><div class="form"><label>Adres van Bambuddy</label><input id="bbu" value="${esc(s.bambuddy_url)}" placeholder="http://192.168.1.20:8000"><label>API-sleutel van Bambuddy</label><input id="bbk" type="password" autocomplete="off" value="" placeholder="${s.bambuddy_key_set ? '•••••••• (opgeslagen, leeg laten om te behouden)' : 'Plak hier de sleutel uit Bambuddy'}"><small>Optioneel. Maak in Bambuddy onder Instellingen → API Keys een sleutel. Daarmee kun je een model naar Bambuddy sturen (bibliotheek of wachtrij) en wordt de printgeschiedenis van Bambuddy elke 30 minuten overgenomen in het printlogboek. De sleutel wordt in de database van deze app opgeslagen en nooit teruggestuurd naar de browser.</small><span></span><div class="btns"><button class="p" id="bbsave">Opslaan</button><button id="bbtest">Verbinding testen</button><button id="bbsync">Nu synchroniseren</button><button id="bbclear">Sleutel wissen</button></div><span></span><small id="bbinfo" class="dim"></small></div>
 <h3>API-sleutel</h3><div class="form"><label>Sleutel</label><input id="ak" readonly value="${esc(s.api_key)}"><small>Meesturen als header X-Api-Key om zonder wachtwoord bij de API te komen.</small><span></span><button id="rk">Nieuwe sleutel genereren</button></div>`;

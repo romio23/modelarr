@@ -378,8 +378,8 @@ nozzle, filamenttype en bij Bambu Studio ook printtijd en filamentverbruik. Zich
 **Kleuren:** bij een gesliced Bambu/Orca-project telt de app de filamenten die echt gebruikt worden (met verbruik). Bij een project dat nog niet gesliced is telt hij de filamenten waaraan objecten zijn toegewezen; kleuren die alleen met verfpenseel op delen van een object zijn aangebracht, tellen dan niet mee. Je ziet de kleurvlakjes en het aantal in het detailvenster, zoekt met `kleuren:3` en filtert met **Meerkleurig (2+ kleuren)**. Bij de eerste start na het bijwerken worden alle 3MF-bestanden eenmalig opnieuw gelezen (op de achtergrond); een 3MF zonder kleurinformatie toont niets.
 
 ## Printers en "past dit op mijn printer?"
-Onder Instellingen → Printers voer je je printers in met de bedgrootte (X, Y, Z in mm); er zijn voorinstellingen voor Bambu Lab
-voor Bambu Lab, Creality, Prusa en UltiMaker (bedmaten uit de profielen van OrcaSlicer en Cura; controleer ze altijd met je eigen printer). Printers met twee nozzles, zoals de H2D, ontbreken: hun bruikbare maat hangt af van hoeveel nozzles je gebruikt.
+Onder Instellingen → Printers voer je je printers in met de bedgrootte (X, Y, Z in mm); er zijn voorinstellingen
+voor Bambu Lab, Creality, Prusa en UltiMaker (bedmaten uit de profielen van OrcaSlicer en Cura; controleer ze altijd met je eigen printer). De H2D staat erin met 325 mm breedte, de maat voor printen met één nozzle; met beide nozzles is dat 300 mm. Print je daar vaak mee, pas dan de breedte aan. De H2C en X2D ontbreken nog.
 Elk model toont dan "Past op: ✓ P1S · ✗ A1 mini" en in de bibliotheek is er een filter "Past op …". Een model mag 90° gedraaid worden;
 de controle gebruikt de afmetingen van het hele model, bij een 3MF met meerdere onderdelen dus van de hele indeling.
 
@@ -401,7 +401,7 @@ het filter "Eerder mislukt". Heb je Spoolman, vul dan het adres in onder Instell
 dan wordt er niets gelogd. Een logregel verwijderen draait het verbruik in Spoolman niet terug.
 
 ## Openen in je slicer
-- **Openen in Bambu Studio** (of OrcaSlicer, PrusaSlicer, Creality Print of UltiMaker Cura, te kiezen onder Algemeen): de app maakt een tijdelijke, ondertekende downloadlink (10 minuten, zonder
+- **Openen in Bambu Studio** (of OrcaSlicer, PrusaSlicer, Creality Print of UltiMaker Cura, standaard te kiezen onder Algemeen; onder **Mijn slicer** kiest iedere gebruiker zelf een andere): de app maakt een tijdelijke, ondertekende downloadlink (10 minuten, zonder
   wachtwoord in de link) en geeft die door aan de slicer, die het bestand zelf ophaalt. Het adres van de app moet dus vanaf je computer bereikbaar zijn.
   Of Bambu Studio zo'n adres op je lokale netwerk accepteert, is niet te testen zonder de slicer; werkt het niet, gebruik dan Download of de volgende optie.
 - **Openen met standaardprogramma**: verschijnt alleen als je browser op dezelfde computer draait als de app (bijv. de Windows-versie); het bestand gaat dan

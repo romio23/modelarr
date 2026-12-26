@@ -2,6 +2,10 @@
 window.I18N_EN = {
 "exact": {
 "Kies een model…": "Choose a model…",
+"Mijn slicer": "My slicer",
+"Alleen voor jou; anderen houden hun eigen keuze": "Only for you; others keep their own choice",
+"Standaard voor iedereen": "Default for everyone",
+"Geen account": "No account",
 "Vorige": "Previous",
 "Overslaan": "Skip",
 "Bladeren…": "Browse…",
@@ -453,7 +457,6 @@ window.I18N_EN = {
 "Gebruikers en toegang": "Users and access",
 "Accounts, inloggen en gasten die modellen mogen bekijken en downloaden beheer je onder": "Accounts, login and guests who may view and download models are managed under",
 "Instellingen → Gebruikers": "Settings → Users",
-"\"Openen in slicer\" via link": "\"Open in slicer\" via link",
 "Adres van Spoolman": "Spoolman address",
 "Verbinding testen": "Test connection",
 "API-sleutel": "API key",
@@ -586,6 +589,7 @@ window.I18N_EN = {
 "Komma-gescheiden. 3D-preview: stl, 3mf, obj, ply, glb, gltf. Afbeelding uit het bestand: fcstd, gcode, gco. De rest wordt alleen geïndexeerd. Modellen in zip-bestanden worden apart doorzocht (zie hieronder).": "Comma-separated. 3D preview: stl, 3mf, obj, ply, glb, gltf. Image from the file: fcstd, gcode, gco. The rest is only indexed. Models inside zip files are searched separately (see below).",
 "Met de bedgrootte van je printers laat de bibliotheek zien welke modellen passen (een model mag 90° gedraaid worden). Controleer de maten van de voorinstellingen altijd met je eigen printer.": "With the bed size of your printers the library shows which models fit (a model may be rotated 90°). Always check the preset dimensions against your own printer.",
 "Beheerders mogen alles. Een gast (\"kijker\") kan de bibliotheek bekijken en, als je dat toestaat, modellen downloaden en in de slicer openen. Een gast kan niets wijzigen en ziet geen notities, logboek of bestandspaden op je schijf. Downloads van gasten komen in Activiteit → Geschiedenis.": "Administrators can do everything. A guest (\"viewer\") can browse the library and, if you allow it, download models and open them in the slicer. A guest cannot change anything and sees no notes, log or file paths on your disk. Downloads by guests appear under Activity → History.",
+"Iedere gebruiker kan bij een model zelf een andere slicer kiezen.": "Every user can pick a different slicer when viewing a model.",
 "De slicer haalt het bestand zelf op via een tijdelijke link (10 minuten), dus het adres van deze app moet vanaf je computer bereikbaar zijn. Lukt dat niet, download het bestand of gebruik \"Openen met standaardprogramma\" (alleen als de app op deze computer draait).": "The slicer fetches the file itself via a temporary link (10 minutes), so this app's address must be reachable from your computer. If that does not work, download the file or use \"Open with default application\" (only when the app runs on this computer).",
 "Optioneel. Dan kun je bij een print het verbruik van een spoel laten aftrekken. De app moet Spoolman kunnen bereiken (in Docker: de containernaam of het NAS-adres).": "Optional. Then you can have the usage deducted from a spool when logging a print. The app must be able to reach Spoolman (in Docker: the container name or the NAS address).",
 "Mappen met 3D-modellen. Elke root wordt gescand en live in de gaten gehouden; nieuwe bestanden komen automatisch in de bibliotheek met een thumbnail. Standaard wordt er alleen geïndexeerd: hernoemen en verplaatsen (ook naar de prullenbak) zet je per root folder aan.": "Folders with 3D models. Every root is scanned and watched live; new files are added to the library automatically with a thumbnail. By default files are only indexed: turn on renaming and moving (also to the trash) per root folder.",
@@ -1182,6 +1186,9 @@ window.I18N_EN = {
 ]
 ],
 "patterns": [
+["^Standaard \\((.+)\\)$", "", "Default ($1)"],
+["^Jouw slicer is nu (.+)$", "", "Your slicer is now $1"],
+["^(.+) \\(maat met één nozzle\\)$", "", "$1 (size with one nozzle)"],
 [
 "Root folder (.+?) is niet bereikbaar\\. De bibliotheek blijft staan; Modelarr kijkt elke minuut opnieuw\\.",
 "",

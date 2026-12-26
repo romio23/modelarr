@@ -377,8 +377,8 @@ nozzle, filament type and, for Bambu Studio, print time and filament use. Visibl
 **Colors:** for a sliced Bambu/Orca project the app counts the filaments that are really used (with consumption). For a project that is not sliced yet it counts the filaments that objects are assigned to; colors that are only painted onto parts of an object do not count then. You see the color swatches and the number in the detail window, search with `kleuren:3` and filter with **Multicolor (2+ colors)**. On the first start after updating, all 3MF files are read once more (in the background); a 3MF without color information shows nothing.
 
 ## Printers and "does this fit my printer?"
-Under Settings → Printers you enter your printers with the bed size (X, Y, Z in mm); there are presets for Bambu Lab
-for Bambu Lab, Creality, Prusa and UltiMaker (bed sizes from the OrcaSlicer and Cura profiles; always check them against your own printer). Printers with two nozzles, such as the H2D, are missing: their usable size depends on how many nozzles you use.
+Under Settings → Printers you enter your printers with the bed size (X, Y, Z in mm); there are presets
+for Bambu Lab, Creality, Prusa and UltiMaker (bed sizes from the OrcaSlicer and Cura profiles; always check them against your own printer). The H2D is listed with a width of 325 mm, its size for printing with one nozzle; with both nozzles it is 300 mm. If you often print that way, adjust the width. The H2C and X2D are still missing.
 Every model then shows "Fits on: ✓ P1S · ✗ A1 mini" and in the library there is a "Fits on …" filter. A model may be rotated 90°;
 the check uses the dimensions of the whole model, so for a 3MF with several parts, those of the whole layout.
 
@@ -400,7 +400,7 @@ the filter "Previously failed". If you have Spoolman, enter its address under Se
 nothing is logged. Deleting a log line does not reverse the usage in Spoolman.
 
 ## Opening in your slicer
-- **Open in Bambu Studio** (or OrcaSlicer, PrusaSlicer, Creality Print or UltiMaker Cura, selectable under General): the app makes a temporary, signed download link (10 minutes, with no
+- **Open in Bambu Studio** (or OrcaSlicer, PrusaSlicer, Creality Print or UltiMaker Cura, default selectable under General; under **My slicer** every user can pick a different one): the app makes a temporary, signed download link (10 minutes, with no
   password in the link) and passes it to the slicer, which fetches the file itself. The address of the app must therefore be reachable from your computer.
   Whether Bambu Studio accepts such an address on your local network cannot be tested without the slicer; if it does not work, use Download or the next option.
 - **Open with default application**: only appears if your browser runs on the same computer as the app (e.g. the Windows version); the file then

@@ -9,7 +9,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 import render
 from PIL import Image
 
-VERSION = '1.9.0'
+VERSION = '1.9.1'
 BASE = os.path.dirname(os.path.abspath(__file__))
 CONFIG = os.path.abspath(os.environ.get('CONFIG_DIR', os.path.join(BASE, 'config')))
 BACKUP_ENV = os.environ.get('BACKUP_DIR', '').strip()  # standaard back-upmap (de instelling in de app gaat voor)
@@ -118,6 +118,8 @@ def init():
             c.execute('ALTER TABLE users ADD COLUMN email TEXT')
         if 'can_upload' not in {r[1] for r in c.execute('PRAGMA table_info(users)')}:
             c.execute('ALTER TABLE users ADD COLUMN can_upload INTEGER DEFAULT 0')  # gast met toestemming om modellen te uploaden
+        if 'slicer' not in {r[1] for r in c.execute('PRAGMA table_info(users)')}:
+            c.execute('ALTER TABLE users ADD COLUMN slicer TEXT')  # eigen slicer van de gebruiker; leeg = de standaard uit de instellingen
         c.execute('CREATE TABLE IF NOT EXISTS upload_cats(path TEXT, category_id INTEGER, ts REAL, PRIMARY KEY(path, category_id))')  # gekozen categorieën, toe te passen zodra de scan het model ziet
         c.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email COLLATE NOCASE) WHERE email IS NOT NULL')
         # 3MF-info met onleesbare HTML-entiteiten (oudere versie) opnieuw laten lezen
@@ -234,6 +236,13 @@ SLICERS = {'bambustudio': ('Bambu Studio', 'bambustudio://open?file='), 'orcasli
            'prusaslicer': ('PrusaSlicer', 'prusaslicer://open?file='), 'crealityprint': ('Creality Print', 'crealityprintlink://open?file='),
            'cura': ('UltiMaker Cura', 'cura://open?file=')}
 LINK_TTL = 600
+
+
+def slicer_for(u, wish=None):
+    """Slicer voor deze gebruiker: de keuze bij het verzoek, anders de eigen keuze, anders de standaard uit de instellingen."""
+    return next((x for x in (wish, (u or {}).get('slicer'), CFG['slicer']) if isinstance(x, str) and x in SLICERS), 'bambustudio')
+
+
 OPEN_OK = os.name == 'nt' or sys.platform == 'darwin' or bool(shutil.which('xdg-open'))
 
 
@@ -1139,7 +1148,7 @@ def viewer_ok(user):
     if user['can_download']:
         if m == 'GET' and (p.startswith('/api/mesh/') or p.startswith('/api/file/')):
             return True
-        if m == 'POST' and re.fullmatch(r'/api/models/\d+/link', p):
+        if m == 'POST' and (p == '/api/me/prefs' or re.fullmatch(r'/api/models/\d+/link', p)):
             return True
     if user.get('can_upload') and ((m == 'GET' and p in ('/api/upload/targets', '/api/upload/dirs')) or (m == 'POST' and p == '/api/upload')):
         return True
@@ -1186,6 +1195,19 @@ def me_payload(u):
 @app.get('/api/me')
 def me():
     return jsonify(me_payload(current_user()[0] if AUTH_ON[0] else None))
+
+
+@app.post('/api/me/prefs')
+def prefs_set():
+    if not g.user.get('id'):
+        return jsonify(error='Geen account'), 400
+    j = request.json or {}
+    if 'slicer' in j:
+        if j['slicer'] and j['slicer'] not in SLICERS:
+            return jsonify(error='Onbekende slicer'), 400
+        with db() as c:
+            c.execute('UPDATE users SET slicer=? WHERE id=?', (j['slicer'] or None, g.user['id']))
+    return jsonify(ok=True)
 
 
 @app.post('/api/login')
@@ -1460,7 +1482,8 @@ def library():
         models = [dict(m, path=(f"{m['container']}/{m['member']}" if m['container'] else posixpath.join(m['folder'].replace(os.sep, '/'), f"{m['name']}.{m['ext']}")),
                        notes='', error=None, can_rename=False, prints_ok=0, prints_failed=0, last_print=None, favorite=False, printed='', dup='') for m in models]
     out = dict(categories=categories, big_mb=int(CFG['big_mb']), recent_days=int(CFG['recent_days']), spoolman=bool(CFG['spoolman_url']) and not viewer, bambuddy=bool(CFG['bambuddy_url'] and CFG['bambuddy_key']) and not viewer,
-               local=is_local(), slicer=dict(zip(('name', 'scheme'), SLICERS.get(CFG['slicer'], SLICERS['bambustudio']))))
+               local=is_local(), slicer=dict(zip(('name', 'scheme'), SLICERS[slicer_for(g.get('user'))]), std=SLICERS[slicer_for(None)][0],
+                                             own=(g.get('user') or {}).get('slicer') or ''))
     if 'page' not in request.args:  # zonder paginaparameters: de hele lijst (API-gebruikers, tests)
         return jsonify(models=models, **out)
     # Met paginaparameters filtert, sorteert en pagineert de server; de browser krijgt alleen de zichtbare pagina.
@@ -1606,7 +1629,8 @@ def model_link(mid):
     if g.get('user') and g.user['role'] != 'admin':
         hist('Download', f"{g.user['username']} opende {r['name']}.{r['ext']} in de slicer", mid)
     name = urllib.parse.quote(posixpath.basename(r['member']) if r['container'] else os.path.basename(r['path']))
-    nm, scheme = SLICERS.get(CFG['slicer'], SLICERS['bambustudio'])
+    j = request.get_json(silent=True)
+    nm, scheme = SLICERS[slicer_for(g.get('user'), j.get('slicer') if isinstance(j, dict) else None)]
     return jsonify(path=f'/dl/{make_token(mid)}/{name}', slicer=nm, scheme=scheme, expires=LINK_TTL)
 
 
@@ -2447,15 +2471,16 @@ def _rm(p):
 
 
 PRINTER_PRESETS = [  # (merk, model, X, Y, Z). Bron: de printerprofielen van OrcaSlicer en, voor UltiMaker, van Cura; controleer altijd de maat van je eigen printer.
-    # Printers met twee nozzles (H2D, H2C, X2D) ontbreken: hun bruikbare maat hangt af van hoeveel nozzles je gebruikt
+    # H2D: de maat voor één nozzle (specificaties van Bambu Lab); met beide nozzles is de breedte 300 mm. H2C en X2D ontbreken nog.
     *(('Bambu Lab', *x) for x in (('A1 mini', 180, 180, 180), ('A1', 256, 256, 256), ('A2L', 330, 320, 325), ('P1P', 256, 256, 256), ('P1S', 256, 256, 256), ('P2S', 256, 256, 256), ('P3C', 256, 256, 260),
-                                  ('X1 Carbon', 256, 256, 256), ('X1E', 256, 256, 250), ('H2S', 340, 320, 340), ('H3C', 330, 320, 325))),
+                                  ('X1 Carbon', 256, 256, 256), ('X1E', 256, 256, 250), ('H2S', 340, 320, 340), ('H2D', 325, 320, 325), ('H3C', 330, 320, 325))),
     *(('Creality', *x) for x in (('K1', 220, 220, 250), ('K1C', 220, 220, 250), ('K1 SE', 220, 220, 250), ('K1 Max', 300, 300, 300), ('K2', 260, 260, 260), ('K2 SE', 220, 215, 245), ('K2 Pro', 300, 300, 300),
                                  ('K2 Plus', 350, 350, 350), ('Hi', 260, 260, 300), ('Ender-3', 220, 220, 250), ('Ender-3 Pro', 220, 220, 250), ('Ender-3 V2', 220, 220, 250), ('Ender-3 S1', 220, 220, 270),
                                  ('Ender-3 S1 Pro', 220, 220, 270), ('Ender-3 V3', 220, 220, 250), ('Ender-3 V3 SE', 220, 220, 250), ('Ender-3 V3 KE', 220, 220, 245), ('Ender-3 V3 Plus', 300, 300, 330),
                                  ('Ender-5', 220, 220, 300), ('Ender-5 Plus', 350, 350, 400), ('CR-10', 300, 300, 400))),
     *(('Prusa', *x) for x in (('MINI+', 180, 180, 180), ('MK3S+', 250, 210, 210), ('MK3.5', 250, 210, 210), ('MK4', 250, 210, 220), ('MK4S', 250, 210, 220), ('XL', 360, 360, 360), ('CORE One', 250, 220, 270), ('CORE One L', 300, 300, 330))),
     *(('UltiMaker', *x) for x in (('S3', 230, 190, 200), ('S5', 330, 240, 300), ('S6', 330, 240, 300), ('S7', 330, 240, 300), ('S8', 330, 240, 300), ('Factor 4', 330, 240, 300)))]
+PRESET_NOTES = {'Bambu Lab H2D': 'maat met één nozzle'}
 
 
 def _printer_fields(j):
@@ -2479,7 +2504,7 @@ def printers_get():
 
 @app.get('/api/printers/presets')
 def printers_presets():
-    return jsonify([dict(brand=b, name=f'{b} {n}', bed_x=x, bed_y=y, bed_z=z) for b, n, x, y, z in PRINTER_PRESETS])
+    return jsonify([dict(brand=b, name=f'{b} {n}', bed_x=x, bed_y=y, bed_z=z, note=PRESET_NOTES.get(f'{b} {n}', '')) for b, n, x, y, z in PRINTER_PRESETS])
 
 
 @app.post('/api/printers')
