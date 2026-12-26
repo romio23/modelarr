@@ -152,7 +152,7 @@
   "Kies een categorie…",
   "Kies een map",
   "Kies eerst een categorie",
-  "Komma-gescheiden. 3D-preview: stl, 3mf, obj, ply, glb, gltf. Afbeelding uit het bestand: fcstd, gcode, gco. De rest wordt alleen geïndexeerd. Modellen in zip-bestanden worden apart doorzocht (zie hieronder).",
+  "Komma-gescheiden. 3D-preview: stl, 3mf, obj, ply, glb, gltf, en step, stp (STEP alleen als cascadio is geïnstalleerd). Afbeelding uit het bestand: fcstd, gcode, gco. De rest wordt alleen geïndexeerd. Modellen in zip-bestanden worden apart doorzocht (zie hieronder).",
   "Laaghoogte",
   "Laatst uitgevoerd",
   "Laatste login",

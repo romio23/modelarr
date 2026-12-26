@@ -12,8 +12,10 @@ def main():
             resource.setrlimit(resource.RLIMIT_AS, (mb << 20, mb << 20))
         except Exception:  # Windows: geen resource-module
             pass
-    inp, out = sys.stdin.buffer, sys.stdout.buffer
-    sys.stdout = sys.stderr  # losse print()s mogen het protocol niet verstoren
+    inp = sys.stdin.buffer
+    out = os.fdopen(os.dup(1), 'wb')  # het protocolkanaal is een kopie van stdout...
+    os.dup2(2, 1)  # ...en fd 1 zelf gaat naar stderr: ook meldingen van C-bibliotheken (OpenCASCADE bij STEP) mogen het protocol niet verstoren
+    sys.stdout = sys.stderr  # losse print()s ook niet
     import render
     while True:
         head = inp.read(8)

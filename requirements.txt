@@ -4,3 +4,4 @@ watchdog>=4.0
 numpy>=1.26
 pillow>=10.0
 trimesh>=4.0
+cascadio>=0.1; python_version >= "3.12" and (sys_platform == "linux" or sys_platform == "win32") and (platform_machine == "x86_64" or platform_machine == "AMD64")  # STEP-preview; optioneel: zonder dit blijft STEP alleen geïndexeerd
